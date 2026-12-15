@@ -1,5 +1,7 @@
 // The session handlers called with real use-cases and fake ports, including
 // input a browser would never send.
+import { FixedClock } from '@/lib/core/shared/testing/FixedClock'
+import { InMemoryAuditLog } from '@/lib/core/shared/testing/InMemoryAuditLog'
 import { describe, expect, it } from 'vitest'
 import { InfrastructureError } from '@/lib/core/shared/errors'
 import { err } from '@/lib/core/shared/result'
@@ -20,7 +22,7 @@ describe('logIn action', () => {
   it('starts the session of the chosen active user', async () => {
     const session = new InMemorySessionStore()
 
-    const result = await handleLogIn(new LogIn(users(), session), { userId: 'u-ana' })
+    const result = await handleLogIn(new LogIn(users(), session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))), { userId: 'u-ana' })
 
     expect(result).toEqual({ ok: true, data: null })
     expect(session.current).toBe(ana.id)
@@ -35,7 +37,7 @@ describe('logIn action', () => {
   ])('rejects %s and starts no session', async (_label, repository, input, field) => {
     const session = new InMemorySessionStore()
 
-    const result = await handleLogIn(new LogIn(repository, session), input)
+    const result = await handleLogIn(new LogIn(repository, session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))), input)
 
     expect(result.ok === false && result.error).toMatchObject({ tag: 'Validation', field })
     expect(session.current).toBeNull()
@@ -44,7 +46,7 @@ describe('logIn action', () => {
   it('shows a generic message when the session cannot be written', async () => {
     const session = Object.assign(new InMemorySessionStore(), { failing: true })
 
-    const result = await handleLogIn(new LogIn(users(), session), { userId: 'u-ana' })
+    const result = await handleLogIn(new LogIn(users(), session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))), { userId: 'u-ana' })
 
     expect(result).toEqual({ ok: false, error: { tag: 'Infrastructure', message: 'Something went wrong. Please try again.' } })
   })
@@ -55,7 +57,7 @@ describe('logOut action', () => {
     const session = new InMemorySessionStore()
     session.current = ana.id
 
-    expect(await handleLogOut(new LogOut(session))).toEqual({ ok: true, data: null })
+    expect(await handleLogOut(new LogOut(nobodySignedIn, session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))))).toEqual({ ok: true, data: null })
     expect(session.current).toBeNull()
   })
 })

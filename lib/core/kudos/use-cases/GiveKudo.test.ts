@@ -1,3 +1,4 @@
+import { InMemoryAuditLog } from '@/lib/core/shared/testing/InMemoryAuditLog'
 import { describe, expect, it } from 'vitest'
 import { InMemoryAllowanceSettingRepository } from '../../allowance/testing/InMemoryAllowanceSettingRepository'
 import { InfrastructureError } from '../../shared/errors'
@@ -23,7 +24,7 @@ const setup = (over: { identity?: IdentityProvider; policy?: KudoPolicy; allowan
   const clock = new FixedClock(new Date(over.at ?? '2026-12-14T15:00:00Z'))
   const useCase = new GiveKudo(over.identity ?? signedInAs(sender), over.policy ?? allowAllKudos, users, kudos, allowance, clock, {
     timeZone: NY,
-  })
+  }, new InMemoryAuditLog())
   return { useCase, kudos, users, allowance, clock }
 }
 

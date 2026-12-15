@@ -2,10 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { GetMonthlyAllowance } from '@/lib/core/allowance/use-cases/GetMonthlyAllowance'
 import { GetRemainingAllowance } from '@/lib/core/allowance/use-cases/GetRemainingAllowance'
 import { SetMonthlyAllowance } from '@/lib/core/allowance/use-cases/SetMonthlyAllowance'
+import type { DemoConfig } from '@/lib/core/demo/ports/DemoConfig'
+import type { RestoredCounts } from '@/lib/core/demo/ports/DemoDataStore'
+import { RunDemoResetIfDue } from '@/lib/core/demo/use-cases/RunDemoResetIfDue'
 import { GiveKudo } from '@/lib/core/kudos/use-cases/GiveKudo'
 import { ListKudoRecipients } from '@/lib/core/kudos/use-cases/ListKudoRecipients'
 import { ListKudos } from '@/lib/core/kudos/use-cases/ListKudos'
 import { ToggleReaction } from '@/lib/core/kudos/use-cases/ToggleReaction'
+import { CheckHealth } from '@/lib/core/shared/CheckHealth'
 import type { AppConfig } from '@/lib/core/shared/config'
 import type { Clock } from '@/lib/core/shared/clock'
 import { ConflictError, InfrastructureError } from '@/lib/core/shared/errors'
@@ -20,16 +24,14 @@ import { RoleAllowancePolicy } from '@/lib/infra/allowance/RoleAllowancePolicy'
 import { DrizzleKudoRepository } from '@/lib/infra/kudos/DrizzleKudoRepository'
 import { DrizzleReactionRepository } from '@/lib/infra/kudos/DrizzleReactionRepository'
 import { RoleKudoPolicy } from '@/lib/infra/kudos/RoleKudoPolicy'
+import { DrizzleDemoDataStore } from '@/lib/infra/demo/DrizzleDemoDataStore'
+import { DrizzleAuditLog } from '@/lib/infra/shared/DrizzleAuditLog'
+import { nextClientIp } from '@/lib/infra/shared/NextClientIp'
+import { SqliteHealthProbe } from '@/lib/infra/shared/SqliteHealthProbe'
 import { EnvAppConfig } from '@/lib/infra/shared/EnvAppConfig'
 import { NextCookieJar } from '@/lib/infra/shared/NextCookieJar'
 import { SystemClock } from '@/lib/infra/shared/SystemClock'
-import {
-  applyMigrations,
-  openSqlite,
-  readDatabasePath,
-  removeSqliteFiles,
-  type SqliteConnection,
-} from '@/lib/infra/shared/db/connection'
+import { applyMigrations, openSqlite, readDatabasePath, type SqliteConnection } from '@/lib/infra/shared/db/connection'
 import { seedDemoData, type SeedCounts } from '@/lib/infra/shared/db/seed'
 import { DemoIdentityProvider } from '@/lib/infra/user/DemoIdentityProvider'
 import { DrizzleUserRepository } from '@/lib/infra/user/DrizzleUserRepository'
@@ -44,6 +46,8 @@ import { RoleUserPolicy } from '@/lib/infra/user/RoleUserPolicy'
 export interface Container {
   readonly clock: Clock
   readonly config: AppConfig
+  /** Public-demo settings (the banner shows the reset interval). */
+  readonly demoConfig: DemoConfig
   readonly listActiveUsers: ListActiveUsers
   readonly logIn: LogIn
   readonly logOut: LogOut
@@ -56,6 +60,8 @@ export interface Container {
   readonly getRemainingAllowance: GetRemainingAllowance
   readonly getMonthlyAllowance: GetMonthlyAllowance
   readonly setMonthlyAllowance: SetMonthlyAllowance
+  /** Public health check (GET /healthz): is the database reachable. */
+  readonly checkHealth: CheckHealth
   /** For the npm db:* scripts only. Entry adapters in app/ must not use it (lint enforces this). */
   readonly maintenance: DatabaseMaintenance
 }
@@ -63,8 +69,14 @@ export interface Container {
 export interface DatabaseMaintenance {
   migrate(): Result<void, InfrastructureError>
   seedDemoData(): Result<SeedCounts, ConflictError | InfrastructureError>
-  /** Deletes the SQLite file, then recreates it from the migrations and the seed. Refused in production. */
-  recreate(): Result<SeedCounts, ConflictError | InfrastructureError>
+  /**
+   * Applies the migrations, then restores the demo seed in one transaction
+   * (the same restore as the public demo's reset). The file is never deleted,
+   * so it works while the app runs; the audit trail is kept. Refused in production.
+   */
+  recreate(): Promise<Result<RestoredCounts, ConflictError | InfrastructureError>>
+  /** The public demo's periodic reset. Run by the server's startup tick only. */
+  readonly runDemoResetIfDue: RunDemoResetIfDue
 }
 
 // One connection per process. Kept on globalThis so Next.js dev reloads reuse it.
@@ -79,14 +91,10 @@ const connection = (): SqliteConnection => {
   return holder.__kudosSqlite.connection
 }
 
-const closeConnection = (): void => {
-  holder.__kudosSqlite?.connection.close()
-  holder.__kudosSqlite = undefined
-}
-
 export function makeContainer(): Container {
   const clock: Clock = new SystemClock()
-  const config: AppConfig = new EnvAppConfig()
+  const env = new EnvAppConfig()
+  const config: AppConfig = env
   const userPolicy = new RoleUserPolicy()
   const kudoPolicy = new RoleKudoPolicy()
   const allowancePolicy = new RoleAllowancePolicy()
@@ -100,6 +108,9 @@ export function makeContainer(): Container {
   // Who is calling, and the session that says so. Swapping the demo login for
   // SSO means replacing this one adapter (IdentityProvider + SessionStore).
   const identity = () => new DemoIdentityProvider(new NextCookieJar(), usersRepository(), clock)
+  // Every write use-case records its attempts here (see CLAUDE.md, "Audit trail").
+  const audit = new DrizzleAuditLog(db, nextClientIp)
+  const demoStore = () => new DrizzleDemoDataStore(db, config.timeZone)
 
   const migrate = (): Result<void, InfrastructureError> => {
     try {
@@ -121,33 +132,32 @@ export function makeContainer(): Container {
   const maintenance: DatabaseMaintenance = {
     migrate,
     seedDemoData: seed,
-    recreate: () => {
+    recreate: async () => {
       if (process.env.NODE_ENV === 'production') {
         return err(new ConflictError('Refusing to reset the database in production.'))
       }
-      closeConnection()
-      try {
-        removeSqliteFiles(readDatabasePath())
-      } catch (cause) {
-        return err(new InfrastructureError('Could not remove the database file', cause))
-      }
       const migrated = migrate()
       if (!migrated.ok) return migrated
-      return seed()
+      return demoStore().restoreSeed(clock.now())
+    },
+    get runDemoResetIfDue() {
+      return new RunDemoResetIfDue(demoStore(), env, audit, clock)
     },
   }
 
   return {
     clock,
     config,
+    demoConfig: env,
     get listActiveUsers() {
       return new ListActiveUsers(usersRepository())
     },
     get logIn() {
-      return new LogIn(usersRepository(), identity())
+      return new LogIn(usersRepository(), identity(), audit, clock)
     },
     get logOut() {
-      return new LogOut(identity())
+      const session = identity()
+      return new LogOut(session, session, audit, clock)
     },
     get getCurrentUser() {
       return new GetCurrentUser(identity(), userPolicy, usersRepository())
@@ -156,7 +166,7 @@ export function makeContainer(): Container {
       return new CanAccessAdmin(identity(), userPolicy)
     },
     get giveKudo() {
-      return new GiveKudo(identity(), kudoPolicy, usersRepository(), kudosRepository(), allowanceSetting(), clock, config)
+      return new GiveKudo(identity(), kudoPolicy, usersRepository(), kudosRepository(), allowanceSetting(), clock, config, audit)
     },
     get listKudos() {
       return new ListKudos(identity(), kudoPolicy, kudosRepository())
@@ -165,7 +175,7 @@ export function makeContainer(): Container {
       return new ListKudoRecipients(identity(), kudoPolicy, usersRepository())
     },
     get toggleReaction() {
-      return new ToggleReaction(identity(), kudoPolicy, new DrizzleReactionRepository(db()), clock)
+      return new ToggleReaction(identity(), kudoPolicy, new DrizzleReactionRepository(db()), clock, audit)
     },
     get getRemainingAllowance() {
       return new GetRemainingAllowance(identity(), allowancePolicy, kudosRepository(), allowanceSetting(), clock, config)
@@ -174,7 +184,10 @@ export function makeContainer(): Container {
       return new GetMonthlyAllowance(identity(), allowancePolicy, allowanceSetting())
     },
     get setMonthlyAllowance() {
-      return new SetMonthlyAllowance(identity(), allowancePolicy, allowanceSetting(), clock)
+      return new SetMonthlyAllowance(identity(), allowancePolicy, allowanceSetting(), clock, audit)
+    },
+    get checkHealth() {
+      return new CheckHealth(new SqliteHealthProbe(db))
     },
     maintenance,
   }

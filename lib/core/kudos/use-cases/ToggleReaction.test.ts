@@ -1,3 +1,4 @@
+import { InMemoryAuditLog } from '@/lib/core/shared/testing/InMemoryAuditLog'
 import { describe, expect, it } from 'vitest'
 import { NotFoundError } from '../../shared/errors'
 import { KudoId } from '../../shared/ids'
@@ -35,7 +36,7 @@ const fakeReactions = () => {
 describe('ToggleReaction', () => {
   it('adds the reaction, then removes it when the same emoji is sent again', async () => {
     const { repository, calls } = fakeReactions()
-    const useCase = new ToggleReaction(signedInAs(caller), allowAllKudos, repository, new FixedClock(at))
+    const useCase = new ToggleReaction(signedInAs(caller), allowAllKudos, repository, new FixedClock(at), new InMemoryAuditLog())
 
     const first = await useCase.execute({ kudoId, reaction: 'clap' })
     const second = await useCase.execute({ kudoId, reaction: 'clap' })
@@ -47,7 +48,7 @@ describe('ToggleReaction', () => {
 
   it('returns Validation for a reaction outside the three', async () => {
     const { repository, calls } = fakeReactions()
-    const useCase = new ToggleReaction(signedInAs(caller), allowAllKudos, repository, new FixedClock(at))
+    const useCase = new ToggleReaction(signedInAs(caller), allowAllKudos, repository, new FixedClock(at), new InMemoryAuditLog())
 
     const result = await useCase.execute({ kudoId, reaction: 'thumbs_down' })
 
@@ -56,7 +57,7 @@ describe('ToggleReaction', () => {
   })
 
   it('returns NotFound from the repository for a missing kudo', async () => {
-    const useCase = new ToggleReaction(signedInAs(caller), allowAllKudos, { toggle: async () => err(new NotFoundError('Kudo not found')) }, new FixedClock(at))
+    const useCase = new ToggleReaction(signedInAs(caller), allowAllKudos, { toggle: async () => err(new NotFoundError('Kudo not found')) }, new FixedClock(at), new InMemoryAuditLog())
 
     const result = await useCase.execute({ kudoId, reaction: 'heart' })
 
@@ -66,8 +67,8 @@ describe('ToggleReaction', () => {
   it('returns Unauthorized without a caller or when the policy denies', async () => {
     const { repository, calls } = fakeReactions()
 
-    const anonymous = await new ToggleReaction(nobodySignedIn, allowAllKudos, repository, new FixedClock(at)).execute({ kudoId, reaction: 'clap' })
-    const denied = await new ToggleReaction(signedInAs(caller), denyAllKudos, repository, new FixedClock(at)).execute({ kudoId, reaction: 'clap' })
+    const anonymous = await new ToggleReaction(nobodySignedIn, allowAllKudos, repository, new FixedClock(at), new InMemoryAuditLog()).execute({ kudoId, reaction: 'clap' })
+    const denied = await new ToggleReaction(signedInAs(caller), denyAllKudos, repository, new FixedClock(at), new InMemoryAuditLog()).execute({ kudoId, reaction: 'clap' })
 
     expect(anonymous.ok === false && anonymous.error._tag).toBe('Unauthorized')
     expect(denied.ok === false && denied.error._tag).toBe('Unauthorized')

@@ -1,5 +1,6 @@
 import { AllowanceExceededError } from '../../allowance/domain/errors'
 import type { AllowanceSettingRepository } from '../../allowance/ports/AllowanceSettingRepository'
+import { AuditAction, type AuditLog, outcomeOf } from '../../shared/audit'
 import { dayOf, monthOf } from '../../shared/calendar'
 import type { Clock } from '../../shared/clock'
 import type { AppConfig } from '../../shared/config'
@@ -41,11 +42,27 @@ export class GiveKudo {
     private readonly allowance: AllowanceSettingRepository,
     private readonly clock: Clock,
     private readonly config: AppConfig,
+    private readonly audit: AuditLog,
   ) {}
 
+  /** Every attempt is audited: the kudo id on success, the receiver id otherwise. Never the message. */
   async execute(input: GiveKudoInput): Promise<Result<Kudo, GiveKudoError>> {
+    let actorId: UserId | null = null
+    const result = await this.give(input, (id) => (actorId = id))
+    await this.audit.record({
+      actorId,
+      action: AuditAction.GiveKudo,
+      targetId: result.ok ? result.value.id : input.receiverId,
+      outcome: outcomeOf(result),
+      at: this.clock.now(),
+    })
+    return result
+  }
+
+  private async give(input: GiveKudoInput, identified: (id: UserId) => void): Promise<Result<Kudo, GiveKudoError>> {
     const caller = await this.identity.current()
     if (!caller.ok) return caller
+    identified(caller.value.id)
     if (!this.policy.can(caller.value, 'give')) return err(new UnauthorizedError('Not allowed to give kudos'))
 
     const fields = validateKudoFields(input)

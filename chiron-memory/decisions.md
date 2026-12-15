@@ -99,3 +99,24 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 - **Why:** The project owner chose no new dependency.
 - **Where:** `app/_components/wall/Confetti.tsx`, `app/globals.css`
 - **Learned:** Rendering has `data-testid="confetti"`, so a browser test can see that it played.
+
+## Audit trail: one port, every write, never blocking
+
+- **What:** `AuditLog` (`lib/core/shared/audit.ts`) is injected into every write use-case. Each attempt, accepted or rejected, records actor (null when nobody is identified), action, target id, outcome (`ok` or the error `_tag`) and time from the Clock. `DrizzleAuditLog` adds `ip_hash` = HMAC-SHA256 of the last `x-forwarded-for` value with `AUDIT_IP_SALT`. If a write fails, the adapter logs the action and error name and the use-case still returns its result.
+- **Why:** The public demo lets anyone act as anyone, including the admin, so every action must be traceable. Rejected attempts matter as much as accepted ones. The raw IP is personal data, so only a salted hash is kept, and it is stable for one client. Abel decided that a failing audit must not undo or block the action.
+- **Where:** `lib/core/shared/audit.ts`, `lib/infra/shared/DrizzleAuditLog.ts`, `lib/infra/shared/NextClientIp.ts`, the `audit_log` table (no FKs, CHECK on the action list)
+- **Learned:** Use-cases wrap their body in a private method and audit the Result once in `execute`, so every early return is covered. Ids and tags only, never kudo text. LogOut never fails on an invalid session: it clears the cookie and audits with actor null.
+
+## Demo reset: transactional restore, fixed user ids
+
+- **What:** `RunDemoResetIfDue` (`lib/core/demo`) restores the seed every `DEMO_RESET_INTERVAL_HOURS`, counted from `demo_state.last_reset_at`. The first tick only sets the baseline; unset means never. `DrizzleDemoDataStore.restoreSeed` empties the demo tables and reinserts the seed in one IMMEDIATE transaction, leaving `audit_log` and `demo_state` alone. It is the only file exempt from `kudos/no-hard-deletes`. `db:reset` uses the same restore.
+- **Why:** A running app keeps the SQLite file locked (EPERM on Windows), so deleting the file is not possible. Fixed seeded user ids (`00000000-0000-4000-8000-0000000000NN`) mean a session from before a reset still resolves to its user, never an error page. Counting from storage means restarts neither skip nor repeat a reset.
+- **Where:** `lib/core/demo/`, `lib/infra/demo/DrizzleDemoDataStore.ts`, `lib/infra/shared/db/demoData.ts`, `eslint.config.mjs` (the `ignores` of no-hard-deletes)
+- **Learned:** This is the approved hard-delete exception, and it covers demo data only. No endpoint or button triggers it; only the startup tick does, through `container.maintenance`.
+
+## Railway: Railpack on Node 22, single replica
+
+- **What:** Railway builds with Railpack, its default builder. It takes Node 22 from `engines.node: "22.x"`, which comes before `.nvmrc` in Railpack's order. CI runs on 22 too. `railway.json` sets `npm run build`, `npm run start`, the `/healthz` health check and ON_FAILURE restarts. The volume is at `/data`, with `DATABASE_PATH=/data/kudos.db`.
+- **Why:** better-sqlite3 13 is Node-API and ships prebuilt `linux-x64` binaries inside the npm package (`gypfile: false`, no install script), so nothing compiles on the builder. Pinning the version keeps what CI tests identical to what is deployed.
+- **Where:** `package.json`, `.nvmrc`, `railway.json`, `.github/workflows/ci.yml`, README "Deploy"
+- **Learned:** Locally on Node 24, `npm ci` prints an EBADENGINE warning; it is harmless.

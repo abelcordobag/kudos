@@ -1,4 +1,7 @@
 import { makeContainer } from '@/lib/infra/composition/container'
 import { describeCounts, report } from './run'
 
-report('db:reset', makeContainer().maintenance.recreate(), (counts) => `database recreated with ${describeCounts(counts)}`)
+// Restores the demo data in one transaction; works while the app is running (no file deletion).
+void makeContainer()
+  .maintenance.recreate()
+  .then((result) => report('db:reset', result, (counts) => `demo data restored: ${describeCounts(counts)}`))

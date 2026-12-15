@@ -16,3 +16,19 @@ describe('EnvAppConfig', () => {
     expect(() => new EnvAppConfig({ APP_TIMEZONE: 'Mars/Olympus' })).toThrow('APP_TIMEZONE')
   })
 })
+
+describe('EnvAppConfig demo reset interval', () => {
+  it('is disabled (null) when DEMO_RESET_INTERVAL_HOURS is unset or empty', () => {
+    expect(new EnvAppConfig({}).resetIntervalHours).toBeNull()
+    expect(new EnvAppConfig({ DEMO_RESET_INTERVAL_HOURS: ' ' }).resetIntervalHours).toBeNull()
+  })
+
+  it('reads a positive number of hours, fractions included', () => {
+    expect(new EnvAppConfig({ DEMO_RESET_INTERVAL_HOURS: '6' }).resetIntervalHours).toBe(6)
+    expect(new EnvAppConfig({ DEMO_RESET_INTERVAL_HOURS: '0.5' }).resetIntervalHours).toBe(0.5)
+  })
+
+  it.each(['0', '-6', 'six', 'Infinity'])('fails fast on %s', (value) => {
+    expect(() => new EnvAppConfig({ DEMO_RESET_INTERVAL_HOURS: value })).toThrow('DEMO_RESET_INTERVAL_HOURS')
+  })
+})
