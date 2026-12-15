@@ -82,11 +82,12 @@ const coreBoundary = {
   },
 }
 
-// Entry adapters reach infrastructure only through the composition root, so
-// makeContainer() stays the single place that instantiates adapters.
+// Entry adapters and the db:* scripts reach infrastructure only through the
+// composition root, so makeContainer() stays the single place that
+// instantiates adapters and opens the database.
 const compositionRootOnly = {
   name: 'kudos/composition-root-only',
-  files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}'],
+  files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'scripts/**/*.ts'],
   rules: {
     'no-restricted-imports': [
       'error',
@@ -107,10 +108,45 @@ const compositionRootOnly = {
   },
 }
 
+// The database maintenance operations (migrate, seed, recreate) belong to the
+// npm db:* scripts, never to a page, action or route.
+const noMaintenanceInApp = {
+  name: 'kudos/no-maintenance-in-app',
+  files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}'],
+  rules: {
+    'no-restricted-syntax': [
+      'error',
+      {
+        selector: "MemberExpression[property.name='maintenance']",
+        message: 'container.maintenance is for the npm db:* scripts only. Entry adapters execute use-cases.',
+      },
+    ],
+  },
+}
+
+// Soft deletes only: nothing in the repository deletes rows. db:reset removes
+// the SQLite file and recreates it instead.
+const SOFT_DELETE_ONLY =
+  'No hard deletes: set deleted_at (soft delete) and filter it on reads. To start over, npm run db:reset recreates the database file.'
+const noHardDeletes = {
+  name: 'kudos/no-hard-deletes',
+  files: ['lib/infra/**/*.ts', 'scripts/**/*.ts'],
+  rules: {
+    'no-restricted-syntax': [
+      'error',
+      { selector: "CallExpression[callee.property.name='delete']", message: SOFT_DELETE_ONLY },
+      { selector: 'Literal[value=/\\bdelete\\s+from\\b/i]', message: SOFT_DELETE_ONLY },
+      { selector: 'TemplateElement[value.raw=/\\bdelete\\s+from\\b/i]', message: SOFT_DELETE_ONLY },
+    ],
+  },
+}
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
   coreBoundary,
   compositionRootOnly,
+  noMaintenanceInApp,
+  noHardDeletes,
   globalIgnores(['.next/**', 'out/**', 'build/**', 'coverage/**', 'next-env.d.ts', '.claude/**', '.chiron/**']),
 ])
