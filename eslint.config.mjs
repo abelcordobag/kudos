@@ -124,13 +124,15 @@ const noMaintenanceInApp = {
   },
 }
 
-// Soft deletes only: nothing in the repository deletes rows. db:reset removes
-// the SQLite file and recreates it instead.
+// Soft deletes only: nothing in the repository deletes rows, except the one
+// approved exception below (the public demo's transactional reset).
 const SOFT_DELETE_ONLY =
-  'No hard deletes: set deleted_at (soft delete) and filter it on reads. To start over, npm run db:reset recreates the database file.'
+  'No hard deletes: set deleted_at (soft delete) and filter it on reads. To start over, npm run db:reset restores the demo data.'
 const noHardDeletes = {
   name: 'kudos/no-hard-deletes',
   files: ['lib/infra/**/*.ts', 'scripts/**/*.ts'],
+  // The one approved exception: the public demo's transactional reset (see the file's header).
+  ignores: ['lib/infra/demo/DrizzleDemoDataStore.ts'],
   rules: {
     'no-restricted-syntax': [
       'error',

@@ -99,10 +99,26 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 - Domain vocabulary (categories, points limits, reward types, redemption statuses, reactions) lives in `lib/core/<context>/domain`; the schema's CHECK constraints are built from it.
 - Timestamps are UTC epoch milliseconds. Months and days are computed in the company time zone (`APP_TIMEZONE`, default `America/New_York`) with `lib/core/shared/calendar.ts`, never in UTC or server-local time.
 - No balance columns: balances are recomputed from kudos and redemptions.
-- No row is ever deleted. The `kudos/no-hard-deletes` lint block fails on `.delete(` and on `DELETE FROM` in `lib/infra` and `scripts`. `npm run db:reset` deletes the SQLite file and recreates it; the seed only inserts into an empty database.
+- No row is ever deleted. The `kudos/no-hard-deletes` lint block fails on `.delete(` and on `DELETE FROM` in `lib/infra` and `scripts`. The one approved exception is `lib/infra/demo/DrizzleDemoDataStore.ts`: the public demo's reset empties the demo tables and reinserts the seed in one `IMMEDIATE` transaction, never touching `audit_log` or `demo_state`. `npm run db:reset` uses that same restore (it never deletes the file, which a running app keeps locked). The seed alone only inserts into an empty database.
+- Seeded people have fixed ids, so a reset puts back the same users and a session from before it still resolves.
 - Adapter tests run on `inMemoryDatabase()` (`lib/infra/shared/db/testing/`), injected through the adapter's constructor.
 - `container.maintenance` (migrate, seed, recreate) is for the `npm run db:*` scripts only; lint forbids it in `app/`.
 - better-sqlite3 transactions are synchronous: no `async`/`await` inside a `db.transaction` callback. Transactions that check and then write use `{ behavior: 'immediate' }`.
+
+### Audit trail (every write)
+
+- **Every write use-case receives the `AuditLog` port (`lib/core/shared/audit.ts`) and records each attempt, successful or rejected**: actor (null when nobody is identified), action, target id, outcome (`ok` or the error `_tag`) and time from the `Clock`. A new write (redeem, approve, reject, reward changes…) adds its action to `AuditAction`, records it, and tests it with `InMemoryAuditLog`. A write without an audit entry is a bug.
+- Ids and tags only: never kudo text or other user-written content, never secrets.
+- `DrizzleAuditLog` (`lib/infra/shared/`) adds `ip_hash`: HMAC-SHA256 of the last `x-forwarded-for` value with `AUDIT_IP_SALT`. The raw IP is never stored or logged; without the salt the hash is null.
+- Recording never fails the action: a failed write is logged (action and error name only) and the use-case returns its own result.
+- `audit_log` has no foreign keys, survives the demo reset and is never shown in the UI.
+
+### Startup and the public demo
+
+- `instrumentation.ts` `register()` (Node.js runtime only, never during `next build`) calls `startServer()` in `lib/infra/composition/startup.ts`: migrations, seed when empty, warnings by variable name, and the demo-reset tick (once per process, kept on `globalThis`). `next build` never opens the database.
+- `RunDemoResetIfDue` (`lib/core/demo`) restores the seed every `DEMO_RESET_INTERVAL_HOURS`, counted from `demo_state`; unset means never. It has no endpoint or button.
+- `GET /healthz` answers 200 only when the database answers (`CheckHealth`).
+- `DemoBanner` is on `/login` and in the `(app)` layout, always visible.
 
 ### Identity: the demo login
 

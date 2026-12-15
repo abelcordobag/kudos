@@ -1,7 +1,8 @@
+import { AuditAction, type AuditLog, outcomeOf } from '../../shared/audit'
 import type { Clock } from '../../shared/clock'
 import { type InfrastructureError, type NotFoundError, UnauthorizedError, ValidationError } from '../../shared/errors'
 import type { IdentityProvider } from '../../shared/identity'
-import type { KudoId } from '../../shared/ids'
+import type { KudoId, UserId } from '../../shared/ids'
 import { err, ok, type Result } from '../../shared/result'
 import { isReaction, type Reaction } from '../domain/kudo'
 import type { KudoPolicy } from '../ports/KudoPolicy'
@@ -18,6 +19,8 @@ export interface ToggleReactionOutput {
   readonly active: boolean
 }
 
+export type ToggleReactionError = UnauthorizedError | ValidationError | NotFoundError | InfrastructureError
+
 /** One reaction per user, emoji and kudo: reacting again with the same emoji removes it. */
 export class ToggleReaction {
   constructor(
@@ -25,13 +28,20 @@ export class ToggleReaction {
     private readonly policy: KudoPolicy,
     private readonly reactions: ReactionRepository,
     private readonly clock: Clock,
+    private readonly audit: AuditLog,
   ) {}
 
-  async execute(
-    input: ToggleReactionInput,
-  ): Promise<Result<ToggleReactionOutput, UnauthorizedError | ValidationError | NotFoundError | InfrastructureError>> {
+  async execute(input: ToggleReactionInput): Promise<Result<ToggleReactionOutput, ToggleReactionError>> {
+    let actorId: UserId | null = null
+    const result = await this.toggle(input, (id) => (actorId = id))
+    await this.audit.record({ actorId, action: AuditAction.React, targetId: input.kudoId, outcome: outcomeOf(result), at: this.clock.now() })
+    return result
+  }
+
+  private async toggle(input: ToggleReactionInput, identified: (id: UserId) => void): Promise<Result<ToggleReactionOutput, ToggleReactionError>> {
     const caller = await this.identity.current()
     if (!caller.ok) return caller
+    identified(caller.value.id)
     if (!this.policy.can(caller.value, 'react')) return err(new UnauthorizedError('Not allowed to react to kudos'))
 
     if (!isReaction(input.reaction)) return err(new ValidationError('Unknown reaction', 'reaction'))

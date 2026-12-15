@@ -42,4 +42,32 @@ A non-obvious pitfall or trap, learned the hard way.
 - **What:** Playwright is not a project dependency. Install it in a scratch folder (`npm i playwright`, then `npx playwright install chromium`) and run the driver from there against `next start -H 127.0.0.1` on a scratch `DATABASE_PATH` reset with `db:reset`, with `SESSION_SECRET` set.
 - **Why:** Keeps `package.json` free of test-only tools. The helpers resolve `playwright` from the current directory.
 - **Where:** `~/.claude/skills/verify-web/helpers.mjs`
-- **Learned:** `db:reset` cannot delete the SQLite file while a server holds it open on Windows: stop the server first. "Something went wrong" is both an error marker and our generic UI text, so a step fails if the app shows it.
+- **Learned:** `db:reset` restores the seed in one transaction, so it can run while the server is up. "Something went wrong" is both an error marker and our generic UI text, so a step fails if the app shows it.
+
+## next build must never open the database
+
+- **What:** Migrations, the seed and the demo-reset tick run only from `instrumentation.ts` `register()`, when `NEXT_RUNTIME === 'nodejs'` and `NEXT_PHASE !== 'phase-production-build'`, through a dynamic import of `lib/infra/composition/startup.ts`. Route handlers that read the database at request time export `dynamic = 'force-dynamic'` (`/healthz`), or the build would prerender them.
+- **Why:** On Railway the volume is mounted only at runtime, so a build that opens `DATABASE_PATH` would fail or write to the image.
+- **Where:** `instrumentation.ts`, `lib/infra/composition/startup.ts`, `app/healthz/route.ts`
+- **Learned:** Prove it with `npm run build` with `DATABASE_PATH` unset: `readDatabasePath()` throws, so any build-time open fails loudly. The tick is kept on `globalThis`, so a dev reload does not start a second one.
+
+## tsx scripts cannot use top-level await
+
+- **What:** The `db:*` scripts run with tsx, which emits CommonJS here (the package has no `"type": "module"`). A top-level `await` fails at start with "Top-level await is currently not supported with the cjs output format". Chain with `.then`.
+- **Why:** Typecheck and lint accept it, so only running the script shows the error.
+- **Where:** `scripts/db-reset.ts`
+- **Learned:** Run every script you change once for real; no test imports the scripts.
+
+## The ':memory:' database is shared by every makeContainer() in a test file
+
+- **What:** The connection is cached on `globalThis` by path, so all containers built with `DATABASE_PATH=':memory:'` in one Vitest file share one database. A test that seeds an empty database must run before tests that leave data.
+- **Why:** The cache keeps one connection per process, as Next.js dev reloads need.
+- **Where:** `lib/infra/composition/container.ts` (`holder.__kudosSqlite`), `container.test.ts`
+- **Learned:** Adapter tests should use `inMemoryDatabase()` instead, which is never shared.
+
+## Prettier is not a project tool
+
+- **What:** The repo has no Prettier and no config. `npx prettier` downloads it and reformats files with its defaults (double quotes, semicolons), which breaks the repo's style. Lint is the only formatter check.
+- **Why:** It happened during the Railway work order and had to be reverted by hand.
+- **Where:** `package.json` (no prettier), `eslint.config.mjs`
+- **Learned:** Don't run formatters the project doesn't declare.

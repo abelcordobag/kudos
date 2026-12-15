@@ -18,6 +18,7 @@ import { DEFAULT_MONTHLY_ALLOWANCE, MONTHLY_ALLOWANCE_MAX, MONTHLY_ALLOWANCE_MIN
 import { KUDO_CATEGORIES, KUDO_MESSAGE_MAX_LENGTH, KUDO_POINTS_MAX, KUDO_POINTS_MIN, REACTIONS } from '../../../core/kudos/domain/kudo'
 import { REDEMPTION_STATUSES } from '../../../core/redemption/domain/redemption'
 import { REWARD_TYPES } from '../../../core/rewards/domain/reward'
+import { AuditAction } from '../../../core/shared/audit'
 import { Role } from '../../../core/shared/identity'
 
 const ROLES = Object.values(Role)
@@ -177,4 +178,34 @@ export const recaps = sqliteTable('recaps', {
   generatedBy: text('generated_by').references(() => users.id),
 })
 
-export const schema = { users, kudos, reactions, rewards, redemptions, appSettings, recaps }
+/**
+ * Audit trail of every write attempt. Append-only: never updated, never
+ * deleted, never reset with the demo data, never shown in the UI. No foreign
+ * keys, so it outlives the rows it mentions. Ids and tags only (no kudo
+ * text); the client IP is stored only as a salted hash.
+ */
+export const auditLog = sqliteTable(
+  'audit_log',
+  {
+    id: text('id').primaryKey(),
+    at: timestampMs('at').notNull(),
+    actorId: text('actor_id'),
+    action: text('action').notNull(),
+    targetId: text('target_id'),
+    outcome: text('outcome').notNull(),
+    ipHash: text('ip_hash'),
+  },
+  (t) => [index('audit_log_at_idx').on(t.at), check('audit_log_action_ck', oneOf(t.action, Object.values(AuditAction)))],
+)
+
+/** Single row with the time of the last demo reset. Kept across resets. */
+export const demoState = sqliteTable(
+  'demo_state',
+  {
+    id: integer('id').primaryKey(),
+    lastResetAt: timestampMs('last_reset_at').notNull(),
+  },
+  (t) => [check('demo_state_single_row_ck', sql`${t.id} = 1`)],
+)
+
+export const schema = { users, kudos, reactions, rewards, redemptions, appSettings, recaps, auditLog, demoState }
