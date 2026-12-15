@@ -8,7 +8,7 @@ Requires Node.js 22 or newer (CI runs on 24) and npm.
 
 ```bash
 npm install
-cp .env.example .env   # then fill in the values; .env is git-ignored
+cp .env.example .env   # then fill in the values (SESSION_SECRET is required to sign in); .env is git-ignored
 npm run db:reset       # create the SQLite database with the demo data
 npm run dev            # http://localhost:3000
 ```
@@ -32,6 +32,7 @@ Listed in [.env.example](.env.example). Never commit real values.
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_PATH` | SQLite file, e.g. `./data/kudos.db`. Required by the `db:*` scripts and by any page that reads data. |
+| `SESSION_SECRET` | Signs the demo session cookie. At least 32 random characters; without it nobody can sign in. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. |
 | `APP_TIMEZONE` | IANA time zone of the company (default `America/New_York`). Months, the allowance and the daily limit are computed in it. |
 | `LLM_PROVIDER`, `LLM_API_KEY` | Provider and key for the monthly recap. |
 
@@ -42,6 +43,12 @@ The schema is in `lib/infra/shared/db/schema.ts`. Migrations are generated from 
 `npm run db:seed` inserts 12 people (one admin), 30 kudos spread over the current month in `APP_TIMEZONE`, 8 example rewards and the default allowance of 100 points. It only inserts: if the database already has data it stops and asks for `npm run db:reset`. Nothing in the application deletes rows; `db:reset` deletes the SQLite file itself and recreates it, and refuses to run when `NODE_ENV=production`.
 
 Balances are never stored: received, reserved and spent points are computed from kudos and redemptions.
+
+## Demo login
+
+There is no real authentication in the MVP. `/login` lists the active people; choosing one signs you in as that person. Every other page sends you to `/login` without a session. The Admin link is shown only to admins, and `/admin` answers "Not authorized" to anyone else. Log out from the header.
+
+The session is an httpOnly, `SameSite=Lax` cookie holding only the user id and an expiry 7 days ahead, signed with `SESSION_SECRET`. The role is read from the database on every request, so a deleted user or a changed role takes effect at once. A tampered, expired or unknown cookie counts as signed out. Company SSO can replace it later by swapping one adapter in `makeContainer()`.
 
 ## Server actions
 
@@ -54,8 +61,9 @@ The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }`
 | `toggleReaction({ kudoId, reaction })` | Adds or removes 👏 (`clap`), ❤️ (`heart`) or 🚀 (`rocket`) |
 | `getRemainingAllowance()` | Allowance, given and remaining this month, and when it resets |
 | `getMonthlyAllowance()` / `setMonthlyAllowance({ monthlyAllowance })` | Read the setting; change it (admin only, 0–1000) |
+| `logIn(form)` / `logOut()` | Demo login with the chosen `userId`; log out (form POST only) |
 
-Until the demo login exists, nobody is signed in and every action answers `Unauthorized`.
+Without a valid session every action answers `Unauthorized`.
 
 ## Architecture
 
