@@ -1,0 +1,245 @@
+{
+  "verdict": "PASS",
+  "steps": [
+    {
+      "id": "01",
+      "tag": "dark",
+      "name": "Welcome 1366x600: headline, latest kudo and shop above the fold",
+      "ok": true,
+      "observed": "theme=dark; bottoms h1/kudo/shop = 215/305/593 ≤ 600; 8 catalog items, EXAMPLE PRIZES shown"
+    },
+    {
+      "id": "02",
+      "tag": "dark",
+      "name": "Welcome order: rules, how to play, podium of 3, player select",
+      "ok": true,
+      "observed": "rules 100 | 5–50 | 3; podium LS Lucas Silva Place 1 80 XP / DK Daniel Kim Place 2 65 XP / LC Liam Carter Place 3 65 XP; 12 players; admin tag on AT"
+    },
+    {
+      "id": "03",
+      "tag": "light",
+      "name": "Welcome 1366x600: headline, latest kudo and shop above the fold",
+      "ok": true,
+      "observed": "theme=light; bottoms h1/kudo/shop = 215/305/593 ≤ 600; 8 catalog items, EXAMPLE PRIZES shown"
+    },
+    {
+      "id": "04",
+      "tag": "light",
+      "name": "Welcome order: rules, how to play, podium of 3, player select",
+      "ok": true,
+      "observed": "rules 100 | 5–50 | 3; podium LS Lucas Silva Place 1 80 XP / DK Daniel Kim Place 2 65 XP / LC Liam Carter Place 3 65 XP; 12 players; admin tag on AT"
+    },
+    {
+      "id": "05",
+      "tag": "dark-1366",
+      "name": "Choose Liam Carter and press Start",
+      "ok": true,
+      "observed": "on / as Liam Carter; shell 65 XP received; 40 left; no Admin link; no h-scroll (1366/1366)"
+    },
+    {
+      "id": "06",
+      "tag": "dark-1366",
+      "name": "Give a kudo: preview, confetti, top of the feed, allowance drops",
+      "ok": true,
+      "observed": "preview \"+5 XP for Noah · you keep 35 points to give\"; confetti shown; first card is ours with <script> as text; allowance 40 → 35"
+    },
+    {
+      "id": "07",
+      "tag": "dark-1366",
+      "name": "4th kudo to the same person today is refused",
+      "ok": true,
+      "observed": "refused with \"You've reached 3 kudos to this person today. Try again tomorrow.\"; allowance still 25"
+    },
+    {
+      "id": "08",
+      "tag": "dark-1366",
+      "name": "Over the allowance is refused, and the preview warns",
+      "ok": true,
+      "observed": "30 with 25 left: preview \"+30 XP for Mia · more than the 25 points you have left\"; refused \"Not enough allowance: You have 25 points left to give this month.\"; allowance still 25"
+    },
+    {
+      "id": "09",
+      "tag": "dark-1366",
+      "name": "React (clap) on our kudo, survives reload, toggles off",
+      "ok": true,
+      "observed": "Clap (0) → Clap (1) pressed → kept after reload → Clap (0); stroke icons, no emoji"
+    },
+    {
+      "id": "10",
+      "tag": "dark-1366",
+      "name": "Filter by category, then back to All",
+      "ok": true,
+      "observed": "6 cards, all \"Saved the day\"; back to All"
+    },
+    {
+      "id": "11",
+      "tag": "dark-1366",
+      "name": "Load more appends older kudos",
+      "ok": true,
+      "observed": "20 → 33 cards; no h-scroll (1366/1366)"
+    },
+    {
+      "id": "12",
+      "tag": "dark-1366",
+      "name": "Side column: points left bar, XP to spend, most thanked",
+      "ok": true,
+      "observed": "bar 25/100; XP to spend 65; top 5; aside beside the feed"
+    },
+    {
+      "id": "13",
+      "tag": "dark-1366",
+      "name": "Theme toggle switches and persists",
+      "ok": true,
+      "observed": "dark → light (after reload) → dark"
+    },
+    {
+      "id": "14",
+      "tag": "dark-1366",
+      "name": "/admin as a member is refused",
+      "ok": true,
+      "observed": "\"Not authorized\" shown; no h-scroll (1366/1366)"
+    },
+    {
+      "id": "15",
+      "tag": "dark-1366",
+      "name": "Log out returns to the welcome page",
+      "ok": true,
+      "observed": "on /login; / redirects back to /login"
+    },
+    {
+      "id": "16",
+      "tag": "dark-1366",
+      "name": "HR admin sees Admin and opens /admin",
+      "ok": true,
+      "observed": "Admin link → /admin page; no h-scroll (1366/1366)"
+    },
+    {
+      "id": "17",
+      "tag": "dark-1366",
+      "name": "Welcome page at this width",
+      "ok": true,
+      "observed": "no h-scroll (1366/1366)"
+    },
+    {
+      "id": "18",
+      "tag": "light-375",
+      "name": "Choose Mia Chen and press Start",
+      "ok": true,
+      "observed": "on / as Mia Chen; shell 20 XP received; 25 left; no Admin link; no h-scroll (375/375)"
+    },
+    {
+      "id": "19",
+      "tag": "light-375",
+      "name": "Give a kudo: preview, confetti, top of the feed, allowance drops",
+      "ok": true,
+      "observed": "preview \"+5 XP for Chloe · you keep 20 points to give\"; confetti shown; first card is ours with <script> as text; allowance 25 → 20"
+    },
+    {
+      "id": "20",
+      "tag": "light-375",
+      "name": "4th kudo to the same person today is refused",
+      "ok": true,
+      "observed": "refused with \"You've reached 3 kudos to this person today. Try again tomorrow.\"; allowance still 10"
+    },
+    {
+      "id": "21",
+      "tag": "light-375",
+      "name": "Over the allowance is refused, and the preview warns",
+      "ok": true,
+      "observed": "15 with 10 left: preview \"+15 XP for Lucas · more than the 10 points you have left\"; refused \"Not enough allowance: You have 10 points left to give this month.\"; allowance still 10"
+    },
+    {
+      "id": "22",
+      "tag": "light-375",
+      "name": "React (clap) on our kudo, survives reload, toggles off",
+      "ok": true,
+      "observed": "Clap (0) → Clap (1) pressed → kept after reload → Clap (0); stroke icons, no emoji"
+    },
+    {
+      "id": "23",
+      "tag": "light-375",
+      "name": "Filter by category, then back to All",
+      "ok": true,
+      "observed": "6 cards, all \"Saved the day\"; back to All"
+    },
+    {
+      "id": "24",
+      "tag": "light-375",
+      "name": "Load more appends older kudos",
+      "ok": true,
+      "observed": "20 → 36 cards; no h-scroll (375/375)"
+    },
+    {
+      "id": "25",
+      "tag": "light-375",
+      "name": "Side column: points left bar, XP to spend, most thanked",
+      "ok": true,
+      "observed": "bar 10/100; XP to spend 20; top 5; aside below the feed"
+    },
+    {
+      "id": "26",
+      "tag": "light-375",
+      "name": "Theme toggle switches and persists",
+      "ok": true,
+      "observed": "light → dark (after reload) → light"
+    },
+    {
+      "id": "27",
+      "tag": "light-375",
+      "name": "/admin as a member is refused",
+      "ok": true,
+      "observed": "\"Not authorized\" shown; no h-scroll (375/375)"
+    },
+    {
+      "id": "28",
+      "tag": "light-375",
+      "name": "Log out returns to the welcome page",
+      "ok": true,
+      "observed": "on /login; / redirects back to /login"
+    },
+    {
+      "id": "29",
+      "tag": "light-375",
+      "name": "HR admin sees Admin and opens /admin",
+      "ok": true,
+      "observed": "Admin link → /admin page; no h-scroll (375/375)"
+    },
+    {
+      "id": "30",
+      "tag": "light-375",
+      "name": "Welcome page at this width",
+      "ok": true,
+      "observed": "no h-scroll (375/375)"
+    },
+    {
+      "id": "31",
+      "tag": "dark-375",
+      "name": "Welcome at 375 px",
+      "ok": true,
+      "observed": "no h-scroll (375/375)"
+    },
+    {
+      "id": "32",
+      "tag": "dark-375",
+      "name": "Wall at 375 px",
+      "ok": true,
+      "observed": "no h-scroll (375/375)"
+    },
+    {
+      "id": "33",
+      "tag": "dark-375",
+      "name": "Give kudos dialog at 375 px",
+      "ok": true,
+      "observed": "preview \"+10 XP for Sofia · you keep 45 points to give\"; no h-scroll (375/375)"
+    },
+    {
+      "id": "34",
+      "tag": "light-1366",
+      "name": "Wall and dialog at 1366 in light",
+      "ok": true,
+      "observed": "preview \"+10 XP for Amara · you keep 30 points to give\""
+    }
+  ],
+  "consoleErrors": [],
+  "fiveXX": []
+}
