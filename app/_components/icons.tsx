@@ -21,6 +21,22 @@ const Stroke = ({ size = 16, children, className }: { size?: number; children: R
 
 type IconProps = { size?: number; className?: string }
 
+export const ChevronLeftIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M15 6l-6 6 6 6" />
+  </Stroke>
+)
+export const ChevronRightIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M9 6l6 6-6 6" />
+  </Stroke>
+)
+export const SparkleIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
+  </Stroke>
+)
+
 export const ClapIcon = (p: IconProps) => (
   <Stroke {...p}>
     <path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-2a2 2 0 0 0-4 0" />

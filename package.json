@@ -21,6 +21,8 @@
     "db:reset": "tsx --env-file-if-exists=.env scripts/db-reset.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.121",
+    "ai": "^7.1.6",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.1",

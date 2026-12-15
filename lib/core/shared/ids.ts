@@ -35,3 +35,8 @@ export const RedemptionId = brand('RedemptionId')
 
 export type RecapId = Brand<string, 'RecapId'>
 export const RecapId = brand('RecapId')
+
+/** A calendar month, "YYYY-MM" (months are read in the company time zone). */
+export type RecapMonth = Brand<string, 'RecapMonth'>
+export const RecapMonth = (raw: string | null | undefined): Result<RecapMonth, ValidationError> =>
+  typeof raw === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? ok(raw as RecapMonth) : err(new ValidationError('Month must look like 2026-12', 'month'))
