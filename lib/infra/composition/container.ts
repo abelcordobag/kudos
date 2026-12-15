@@ -238,7 +238,7 @@ export function makeContainer(): Container {
       return new ListMyRedemptions(identity(), redemptionPolicy, redemptionsRepository())
     },
     get listPendingRedemptions() {
-      return new ListPendingRedemptions(identity(), redemptionPolicy, redemptionsRepository())
+      return new ListPendingRedemptions(identity(), redemptionPolicy, redemptionsRepository(), new DrizzlePointsLedger(db()))
     },
     get approveRedemption() {
       return new DecideRedemption('approved', identity(), redemptionPolicy, redemptionsRepository(), clock, audit)

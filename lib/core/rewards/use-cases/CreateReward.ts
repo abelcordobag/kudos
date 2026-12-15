@@ -4,13 +4,13 @@ import { type InfrastructureError, UnauthorizedError, type ValidationError } fro
 import type { IdentityProvider } from '../../shared/identity'
 import type { UserId } from '../../shared/ids'
 import { err, type Result } from '../../shared/result'
-import { type Reward, type RewardFieldsInput, validateRewardFields } from '../domain/reward'
+import { EXAMPLE_REWARD_LABEL, type Reward, type RewardFieldsInput, validateRewardFields } from '../domain/reward'
 import type { RewardPolicy } from '../ports/RewardPolicy'
 import type { RewardRepository } from '../ports/RewardRepository'
 
 export type CreateRewardError = UnauthorizedError | ValidationError | InfrastructureError
 
-/** Adds a reward to the catalog. Only the whitelisted fields are stored. */
+/** Adds a reward to the catalog, labelled as an example. Only the whitelisted fields are stored. */
 export class CreateReward {
   constructor(
     private readonly identity: IdentityProvider,
@@ -41,6 +41,7 @@ export class CreateReward {
 
     const fields = validateRewardFields(input)
     if (!fields.ok) return fields
-    return this.rewards.create(fields.value, this.clock.now())
+    // The catalog must never read as a promise: every new reward is framed as an example.
+    return this.rewards.create(fields.value, EXAMPLE_REWARD_LABEL, this.clock.now())
   }
 }

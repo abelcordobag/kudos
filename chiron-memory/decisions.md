@@ -154,4 +154,22 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 - **What:** The reward create and update schemas use `z.object`, which strips unknown keys, instead of `strictObject`. `validateRewardFields` copies only name, description, cost, type, stock and active, and the adapter's `pick` writes only those columns.
 - **Why:** The rewards work order says "any other field in the input is ignored". Every other action refuses unknown keys with Validation.
 - **Where:** `app/_server/rewards.ts`, `lib/core/rewards/domain/reward.ts`, `lib/infra/rewards/DrizzleRewardRepository.ts`
-- **Learned:** Created rewards get no label. Only the seed marks rewards "Example – values set by the company".
+- **Learned:** The caller never sets the label. Since the Admin work order, `CreateReward` sets the example label itself (see "The server sets the example label on new rewards").
+
+## The admin's pending list carries each requester's available XP, computed in the use-case
+
+- **What:** `ListPendingRedemptions` returns `PendingRedemption { request, requesterAvailable }`. It reads `PointsLedger.totalsFor` once per requester and applies `availablePoints`. The admin card uses it: "has N XP besides this request".
+- **Why:** The balance formula must live only in `redemption/domain/points.ts`. Doing it in the use-case keeps `RedemptionRepository.listPending` unchanged.
+- **Where:** `lib/core/redemption/use-cases/ListPendingRedemptions.ts`, `app/_server/redemption.ts` (`PendingRedemptionDto`)
+- **Learned:** Ask for a read-side figure from an existing port plus the domain function before adding SQL to an adapter.
+
+## The server sets the example label on new rewards
+
+- **What:** `CreateReward` passes `EXAMPLE_REWARD_LABEL` to `RewardRepository.create(fields, label, at)`. The caller can never set a label, and `update` keeps the existing one.
+- **Why:** The brief says the catalog must never read as a promise, so every reward created from Admin is framed as an example.
+- **Where:** `lib/core/rewards/use-cases/CreateReward.ts`, `lib/infra/rewards/DrizzleRewardRepository.ts`
+
+## A member's own requests live on /profile
+
+- **What:** `/profile` shows the XP card (to spend, on hold, spent) and "My requests": status chip and HR's note, rendered as text. Abel chose this on 2026-12-15 so that a requester sees Approved or Rejected. The profile work order adds the allowance and the kudos history around it.
+- **Where:** `app/(app)/profile/page.tsx`, `app/_components/profile/`

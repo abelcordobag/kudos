@@ -31,4 +31,11 @@ export interface Redemption {
   readonly decidedAt: Date | null
 }
 
+/** A pending request as the admin who decides it sees it. */
+export interface PendingRedemption {
+  readonly request: Redemption
+  /** What the requester can still redeem besides this request (availablePoints). */
+  readonly requesterAvailable: number
+}
+
 export const isRedemptionStatus = (value: string): value is RedemptionStatus => (REDEMPTION_STATUSES as readonly string[]).includes(value)
