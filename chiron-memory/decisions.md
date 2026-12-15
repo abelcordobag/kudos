@@ -120,3 +120,24 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 - **Why:** better-sqlite3 13 is Node-API and ships prebuilt `linux-x64` binaries inside the npm package (`gypfile: false`, no install script), so nothing compiles on the builder. Pinning the version keeps what CI tests identical to what is deployed.
 - **Where:** `package.json`, `.nvmrc`, `railway.json`, `.github/workflows/ci.yml`, README "Deploy"
 - **Learned:** Locally on Node 24, `npm ci` prints an EBADENGINE warning; it is harmless.
+
+## Design tokens are the only colors, enforced by lint
+
+- **What:** All colors are `--k-*` variables in `app/globals.css`, one block per theme, exposed as Tailwind utilities through `@theme inline` (`bg-surface`, `text-muted`, `text-accent-text`, `text-xp`…). The `kudos/app-entry-syntax` lint block fails on hex, `rgb()`/`hsl()`, Tailwind palette classes and named colors in inline styles in `app/`. `app/tokens.test.ts` reads the CSS and checks text pairs for 4.5:1 and icons for 3:1 in both themes. Dark is the default.
+- **Why:** The approved "Kudos by Taller" design (`docs/design/`) needs one palette for every screen, and later work orders apply it too. Abel asked that the rule leave no way around it through inline styles. Taller teal #2BB7AC and red #FF4040 fail 4.5:1 on white, so the light theme has darker text variants (`accent-text` #0A6E67, `xp` #C42121) and a darker teal fill (#189389).
+- **Where:** `app/globals.css`, `eslint.config.mjs` (`TOKENS_ONLY_SELECTORS`), `app/tokens.test.ts`, CLAUDE.md "Design"
+- **Learned:** ESLint keeps only the last config of `no-restricted-syntax` for a file, so every `app/` selector lives in one block. When a style needs a color value, use `var(--k-…)`: the `--color-*` names from `@theme inline` are not emitted as variables.
+
+## Public reads for the welcome page; the picker flag comes from the policy
+
+- **What:** `GetGameRules`, `GetLatestKudo`, `ListTopReceivers` and `ListRewardCatalog` run with no caller and return only data the demo already shows everyone, never anything about the viewer. `ListActiveUsers` returns `PlayerEntry` (id, name, `canAdminister`), where `canAdminister` is `UserPolicy.can(user, 'accessAdmin')`, never the role.
+- **Why:** The welcome page shows them before sign-in. Abel wanted the HR admin tagged in Player select, but not the raw role.
+- **Where:** `lib/core/{allowance,kudos,rewards}/use-cases/`, `lib/core/user/use-cases/ListActiveUsers.ts`, `app/_server/welcome.ts`
+- **Learned:** These are the only use-cases without a caller check, apart from LogIn, and CLAUDE.md lists them. A new one needs the same justification.
+
+## Points balance lives in redemption, read-only for now
+
+- **What:** `availablePoints` (`received − reserved − spent`) is in `lib/core/redemption/domain/points.ts`, and `PointsLedger` sums it from kudos and redemptions. `GetMyPoints` asks `RedemptionPolicy.readOwnPoints`. The shell shows "received" as XP; the Wall shows "available" as XP to spend.
+- **Why:** The design needs the numbers before the redemption work order exists. The formula has to live in one place, so that order extends these names (adding request, approve and reject to the policy, and the transactional writes next to the ledger) instead of duplicating them.
+- **Where:** `lib/core/redemption/`, `lib/infra/redemption/`
+- **Learned:** Received points never expire and count all time; the monthly allowance is a separate number.

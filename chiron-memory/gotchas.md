@@ -71,3 +71,17 @@ A non-obvious pitfall or trap, learned the hard way.
 - **Why:** It happened during the Railway work order and had to be reverted by hand.
 - **Where:** `package.json` (no prettier), `eslint.config.mjs`
 - **Learned:** Don't run formatters the project doesn't declare.
+
+## 'use client' modules export references, not values
+
+- **What:** A constant exported from a `'use client'` file and imported by a server component arrives as a client reference, not as the value.
+- **Why:** In RSC, every export of a client module becomes a reference.
+- **Where:** `WALL_TOP_RECEIVERS` lives in `app/_components/wall/TopReceivers.tsx` (no directive) and not in `Wall.tsx`.
+- **Learned:** Put shared constants in modules without `'use client'`.
+
+## A stopped background `next start` can keep its port
+
+- **What:** Stopping the background shell task can leave the `next start` node process alive on its port. The next server then fails with EADDRINUSE, and the old one serves HTML that points to CSS chunks from a previous build, so the page renders unstyled.
+- **Why:** On Windows the shell dies but its child node process does not.
+- **Where:** local `/verify-web` runs
+- **Learned:** After stopping, check the port and stop the `next start` process listening on it before starting again.

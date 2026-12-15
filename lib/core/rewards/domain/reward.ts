@@ -1,3 +1,5 @@
+import type { RewardId } from '../../shared/ids'
+
 export const RewardType = {
   Merch: 'merch',
   DayOff: 'day_off',
@@ -19,3 +21,19 @@ export const REWARD_TYPE_LABELS: Readonly<Record<RewardType, string>> = {
  * seeded reward carries this label so the catalog never reads as a promise.
  */
 export const EXAMPLE_REWARD_LABEL = 'Example – values set by the company'
+
+/** A reward as the catalog shows it to anyone. */
+export interface CatalogReward {
+  readonly id: RewardId
+  readonly name: string
+  readonly description: string
+  /** Points it costs. */
+  readonly cost: number
+  readonly type: RewardType
+  /** Units left; null means unlimited. */
+  readonly stock: number | null
+  /** E.g. EXAMPLE_REWARD_LABEL; null when the company set none. */
+  readonly label: string | null
+}
+
+export const isRewardType = (value: string): value is RewardType => (REWARD_TYPES as readonly string[]).includes(value)

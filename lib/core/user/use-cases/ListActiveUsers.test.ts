@@ -4,7 +4,9 @@ import { Role } from '../../shared/identity'
 import { UserId } from '../../shared/ids'
 import { err, ok } from '../../shared/result'
 import type { User } from '../domain/user'
+import type { UserPolicy } from '../ports/UserPolicy'
 import type { UserRepository } from '../ports/UserRepository'
+import { adminsOnly } from '../testing/fakes'
 import { ListActiveUsers } from './ListActiveUsers'
 
 const id = (raw: string): UserId => {
@@ -22,23 +24,47 @@ const repository = (listActive: UserRepository['listActive']): UserRepository =>
 })
 
 describe('ListActiveUsers', () => {
-  it('returns only the public fields (id, name, avatar), sorted by name', async () => {
-    const useCase = new ListActiveUsers(repository(async () => ok([zoe, ben])))
+  it('returns only id, name and the policy flag, sorted by name: no email, role or avatar', async () => {
+    const useCase = new ListActiveUsers(
+      repository(async () => ok([zoe, ben])),
+      adminsOnly,
+    )
 
     const result = await useCase.execute()
 
     expect(result).toEqual({
       ok: true,
       value: [
-        { id: ben.id, name: 'Ben Ortiz', avatarUrl: 'https://img.example.com/ben.png' },
-        { id: zoe.id, name: 'Zoe Adams', avatarUrl: null },
+        { id: ben.id, name: 'Ben Ortiz', canAdminister: false },
+        { id: zoe.id, name: 'Zoe Adams', canAdminister: true },
       ],
     })
-    if (result.ok) for (const entry of result.value) expect(Object.keys(entry).sort()).toEqual(['avatarUrl', 'id', 'name'])
+    if (result.ok) for (const entry of result.value) expect(Object.keys(entry).sort()).toEqual(['canAdminister', 'id', 'name'])
+  })
+
+  it('takes canAdminister from the UserPolicy (accessAdmin), not from the role', async () => {
+    const asked: string[] = []
+    const membersOnly: UserPolicy = {
+      can: (caller, action) => {
+        asked.push(`${caller.id}:${action}`)
+        return caller.role === Role.Member
+      },
+    }
+
+    const result = await new ListActiveUsers(
+      repository(async () => ok([zoe, ben])),
+      membersOnly,
+    ).execute()
+
+    expect(result.ok && result.value.map((p) => [p.name, p.canAdminister])).toEqual([
+      ['Ben Ortiz', true],
+      ['Zoe Adams', false],
+    ])
+    expect(asked.sort()).toEqual(['u-ben:accessAdmin', 'u-zoe:accessAdmin'])
   })
 
   it('returns an empty list when nobody is active', async () => {
-    const result = await new ListActiveUsers(repository(async () => ok([]))).execute()
+    const result = await new ListActiveUsers(repository(async () => ok([])), adminsOnly).execute()
 
     expect(result).toEqual({ ok: true, value: [] })
   })
@@ -46,7 +72,7 @@ describe('ListActiveUsers', () => {
   it('returns the Infrastructure error instead of throwing when the repository fails', async () => {
     const failure = new InfrastructureError('db down')
 
-    const result = await new ListActiveUsers(repository(async () => err(failure))).execute()
+    const result = await new ListActiveUsers(repository(async () => err(failure)), adminsOnly).execute()
 
     expect(result).toEqual({ ok: false, error: failure })
   })

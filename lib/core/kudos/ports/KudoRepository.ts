@@ -3,7 +3,7 @@ import type { InfrastructureError } from '../../shared/errors'
 import type { UserId } from '../../shared/ids'
 import type { Result } from '../../shared/result'
 import type { KudoCategory } from '../domain/kudo'
-import type { Kudo, KudoCursor, KudoPage } from '../domain/types'
+import type { Kudo, KudoCursor, KudoPage, PublicKudo, TopReceiver } from '../domain/types'
 
 export interface NewKudo {
   readonly senderId: UserId
@@ -48,4 +48,11 @@ export interface KudoRepository {
   givenPoints(senderId: UserId, month: Interval): Promise<Result<number, InfrastructureError>>
   /** Newest first. */
   list(query: KudoListQuery): Promise<Result<KudoPage, InfrastructureError>>
+  /** The newest kudo, or null when there is none. No viewer state. */
+  latest(): Promise<Result<PublicKudo | null, InfrastructureError>>
+  /**
+   * Active people by points received inside `month`, most first (ties by
+   * name), at most `limit`. People who received nothing are left out.
+   */
+  topReceivers(month: Interval, limit: number): Promise<Result<readonly TopReceiver[], InfrastructureError>>
 }

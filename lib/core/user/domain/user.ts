@@ -17,3 +17,15 @@ export interface UserDirectoryEntry {
   readonly name: string
   readonly avatarUrl: string | null
 }
+
+/**
+ * A card of the demo login's player select, shown before sign-in: the id to
+ * sign in with, the name (the UI derives initials) and whether this person may
+ * use the Admin screen, as the UserPolicy decides. Never the role, the email or
+ * anything else.
+ */
+export interface PlayerEntry {
+  readonly id: UserId
+  readonly name: string
+  readonly canAdminister: boolean
+}

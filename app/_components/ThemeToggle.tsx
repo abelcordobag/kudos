@@ -1,26 +1,18 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { MoonIcon, SunIcon } from './icons'
 
 type Theme = 'light' | 'dark'
 
 const CHANGE = 'kudos:theme'
-const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 
-const effectiveTheme = (): Theme => {
-  const explicit = document.documentElement.dataset.theme
-  if (explicit === 'light' || explicit === 'dark') return explicit
-  return darkQuery().matches ? 'dark' : 'light'
-}
+// The root layout always renders data-theme (dark unless the cookie says light).
+const currentTheme = (): Theme => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
 
 const subscribe = (onChange: () => void) => {
-  const query = darkQuery()
-  query.addEventListener('change', onChange)
   window.addEventListener(CHANGE, onChange)
-  return () => {
-    query.removeEventListener('change', onChange)
-    window.removeEventListener(CHANGE, onChange)
-  }
+  return () => window.removeEventListener(CHANGE, onChange)
 }
 
 /**
@@ -28,25 +20,25 @@ const subscribe = (onChange: () => void) => {
  * session) that the root layout reads, so it survives a reload without a flash.
  */
 export function ThemeToggle() {
-  const theme = useSyncExternalStore<Theme | null>(subscribe, effectiveTheme, () => null)
+  const theme = useSyncExternalStore<Theme | null>(subscribe, currentTheme, () => null)
 
   const toggle = () => {
-    const next: Theme = effectiveTheme() === 'dark' ? 'light' : 'dark'
+    const next: Theme = currentTheme() === 'dark' ? 'light' : 'dark'
     document.documentElement.dataset.theme = next
     document.cookie = `theme=${next}; path=/; max-age=31536000; samesite=lax`
     window.dispatchEvent(new Event(CHANGE))
   }
 
-  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+  const label = theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
   return (
     <button
       type="button"
       onClick={toggle}
       aria-label={label}
       title={label}
-      className="rounded-full p-2 text-lg leading-none hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-slate-800"
+      className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-ink-soft hover:border-accent-line hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
     >
-      <span aria-hidden>{theme === 'dark' ? '☀️' : '🌙'}</span>
+      {theme === 'light' ? <MoonIcon /> : <SunIcon />}
     </button>
   )
 }
