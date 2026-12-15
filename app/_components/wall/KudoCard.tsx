@@ -2,40 +2,40 @@ import type { ReactNode } from 'react'
 import type { KudoFeedItemDto } from '@/app/_server/kudos'
 import { isKudoCategory, KUDO_CATEGORY_LABELS } from '@/lib/core/kudos/domain/kudo'
 import { Avatar } from '../Avatar'
+import { FlowArrow } from '../icons'
 import { formatKudoDate } from './format'
 
-/**
- * One kudo on the Wall. The message is untrusted text written by a person:
- * it is rendered as a React text node (escaped), never as HTML.
- */
-export function KudoCard({ kudo, timeZone, children }: { kudo: KudoFeedItemDto; timeZone: string; children?: ReactNode }) {
-  const category = isKudoCategory(kudo.category) ? KUDO_CATEGORY_LABELS[kudo.category] : kudo.category
+type CardKudo = Pick<KudoFeedItemDto, 'sender' | 'receiver' | 'points' | 'message' | 'category' | 'createdAt'>
 
+export const categoryLabel = (category: string) => (isKudoCategory(category) ? KUDO_CATEGORY_LABELS[category] : category)
+
+/**
+ * One kudo: sender → receiver, when, category and +points, then the message.
+ * The message is untrusted text written by a person: it is rendered as a React
+ * text node (escaped), never as HTML.
+ */
+export function KudoCard({ kudo, timeZone, children }: { kudo: CardKudo; timeZone: string; children?: ReactNode }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <header className="flex items-start gap-3">
-        <Avatar name={kudo.sender.name} url={kudo.sender.avatarUrl} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm leading-snug">
-            <span className="font-semibold">{kudo.sender.name}</span>
-            <span className="text-slate-500 dark:text-slate-400"> gave kudos to </span>
-            <span className="font-semibold">{kudo.receiver.name}</span>
+    <article className="rounded-[18px] border border-line bg-surface px-5 py-[18px]">
+      <header className="flex flex-wrap items-center gap-2.5">
+        <Avatar id={kudo.sender.id} name={kudo.sender.name} url={kudo.sender.avatarUrl} />
+        <FlowArrow />
+        <Avatar id={kudo.receiver.id} name={kudo.receiver.name} url={kudo.receiver.avatarUrl} />
+        <div className="min-w-[150px] flex-1 text-[15px] leading-snug">
+          <p>
+            <b className="font-semibold">{kudo.sender.name}</b> <span className="text-muted">to</span>{' '}
+            <b className="font-semibold">{kudo.receiver.name}</b>
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-            <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-              {category}
-            </span>
-            <time dateTime={kudo.createdAt}>{formatKudoDate(kudo.createdAt, timeZone)}</time>
-          </div>
+          <time dateTime={kudo.createdAt} className="text-[13px] text-muted">
+            {formatKudoDate(kudo.createdAt, timeZone)}
+          </time>
         </div>
-        <span
-          className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-sm font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
-          aria-label={`${kudo.points} points`}
-        >
-          +{kudo.points}
+        <span className="rounded-full border border-accent-line bg-accent-soft px-2.5 py-1 text-xs text-accent-text">{categoryLabel(kudo.category)}</span>
+        <span className="pixel text-base text-xp" aria-label={`${kudo.points} points`}>
+          +{kudo.points} XP
         </span>
       </header>
-      <p className="mt-3 whitespace-pre-wrap break-words text-slate-800 dark:text-slate-200">{kudo.message}</p>
+      <p className="mt-3 text-[15px] [overflow-wrap:anywhere] whitespace-pre-wrap">{kudo.message}</p>
       {children}
     </article>
   )

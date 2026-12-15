@@ -1,31 +1,142 @@
 @import 'tailwindcss';
 
 /*
- * Dark mode: `dark:` utilities follow the operating system by default, and an
- * explicit `data-theme="light" | "dark"` on <html> overrides it (for a future
- * theme toggle).
+ * Design tokens: the ONLY place colors are written (docs/design/ is the
+ * reference). Components use the semantic utilities these generate
+ * (bg-surface, text-muted, border-line, text-xp…) and never a hex value; lint
+ * fails on hex colors in app/**. Each theme sets the same variables, so a
+ * component needs no `dark:` pair to follow the theme.
+ *
+ * Dark is the default (<html data-theme="dark"> unless the `theme` cookie says
+ * light). Text pairs are checked for at least 4.5:1 contrast in both themes by
+ * app/tokens.test.ts.
  */
-@custom-variant dark {
-  @media (prefers-color-scheme: dark) {
-    &:where(:not([data-theme='light'], [data-theme='light'] *)) {
-      @slot;
-    }
-  }
-  &:where([data-theme='dark'], [data-theme='dark'] *) {
-    @slot;
-  }
-}
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-:root {
-  color-scheme: light dark;
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --k-canvas: #0a0c10;
+  --k-sunken: #0f1217;
+  --k-surface: #14181f;
+  --k-raised: #161c22;
+  --k-line: #262c36;
+  --k-line-soft: #1e232b;
+  --k-ink: #f3f6fa;
+  --k-ink-soft: #b7c0cc;
+  --k-muted: #98a4b3;
+  --k-faint: #6b7584;
+  --k-accent: #2bb7ac;
+  --k-accent-hover: #5fd3c9;
+  --k-on-accent: #0a0c10;
+  --k-accent-text: #2bb7ac;
+  --k-accent-soft: #0f2624;
+  --k-accent-line: #1f5c58;
+  --k-mark: #ff4040;
+  --k-xp: #ff4040;
+  --k-xp-soft: #1a1012;
+  --k-xp-line: #3a2226;
+  --k-gold: #e9b949;
+  --k-silver: #c0c8dd;
+  --k-bronze: #d08b5b;
+  --k-danger: #ff8a8a;
+  --k-danger-soft: #2a1215;
+  --k-backdrop: rgb(5 7 10 / 0.75);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
+  --k-canvas: #f4f6f8;
+  --k-sunken: #eaeef2;
+  --k-surface: #ffffff;
+  --k-raised: #ffffff;
+  --k-line: #d3dae2;
+  --k-line-soft: #e3e8ee;
+  --k-ink: #0a0c10;
+  --k-ink-soft: #36404d;
+  --k-muted: #56616f;
+  --k-faint: #848e9c;
+  --k-accent: #189389;
+  --k-accent-hover: #1f9e94;
+  --k-on-accent: #0a0c10;
+  --k-accent-text: #0a6e67;
+  --k-accent-soft: #e6f6f4;
+  --k-accent-line: #9fd8d2;
+  --k-mark: #ff4040;
+  --k-xp: #c42121;
+  --k-xp-soft: #fdecec;
+  --k-xp-line: #f3c4c4;
+  --k-gold: #9a6b00;
+  --k-silver: #5d6b82;
+  --k-bronze: #9a5524;
+  --k-danger: #b42318;
+  --k-danger-soft: #fef3f2;
+  --k-backdrop: rgb(10 12 16 / 0.45);
 }
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
+@theme inline {
+  --color-canvas: var(--k-canvas);
+  --color-sunken: var(--k-sunken);
+  --color-surface: var(--k-surface);
+  --color-raised: var(--k-raised);
+  --color-line: var(--k-line);
+  --color-line-soft: var(--k-line-soft);
+  --color-ink: var(--k-ink);
+  --color-ink-soft: var(--k-ink-soft);
+  --color-muted: var(--k-muted);
+  --color-faint: var(--k-faint);
+  --color-accent: var(--k-accent);
+  --color-accent-hover: var(--k-accent-hover);
+  --color-on-accent: var(--k-on-accent);
+  --color-accent-text: var(--k-accent-text);
+  --color-accent-soft: var(--k-accent-soft);
+  --color-accent-line: var(--k-accent-line);
+  --color-mark: var(--k-mark);
+  --color-xp: var(--k-xp);
+  --color-xp-soft: var(--k-xp-soft);
+  --color-xp-line: var(--k-xp-line);
+  --color-gold: var(--k-gold);
+  --color-silver: var(--k-silver);
+  --color-bronze: var(--k-bronze);
+  --color-danger: var(--k-danger);
+  --color-danger-soft: var(--k-danger-soft);
+  --color-backdrop: var(--k-backdrop);
+
+  /* Avatars: the same in both themes, white initials on top. */
+  --color-on-avatar: #ffffff;
+  --color-avatar-1: #2e5bff;
+  --color-avatar-2: #c23b62;
+  --color-avatar-3: #0f7f6e;
+  --color-avatar-4: #6d4ae8;
+  --color-avatar-5: #b4501f;
+  --color-avatar-6: #0e7490;
+  --color-avatar-7: #9333ea;
+  --color-avatar-8: #15803d;
+  --color-avatar-9: #92600f;
+  --color-avatar-10: #be185d;
+
+  /* Fonts come from next/font (app/fonts.ts), self-hosted at build time. */
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-michroma), ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+}
+
+/* Small pixel-font labels (Silkscreen), as in the design. */
+@utility pixel {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.04em;
+}
+
+/* The teal halo of highlighted cards (latest kudo, your round, the dialog). */
+@utility glow {
+  box-shadow: 0 0 0 4px var(--color-accent-soft);
 }
 
 /* Give-kudo celebration (app/_components/wall/Confetti.tsx). */

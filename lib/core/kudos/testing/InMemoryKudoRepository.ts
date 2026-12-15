@@ -2,7 +2,7 @@ import type { Interval } from '../../shared/calendar'
 import { KudoId, type UserId } from '../../shared/ids'
 import type { InfrastructureError } from '../../shared/errors'
 import { err, ok, type Result } from '../../shared/result'
-import type { Kudo, KudoFeedItem } from '../domain/types'
+import type { Kudo, KudoFeedItem, PublicKudo, TopReceiver } from '../domain/types'
 import type { KudoLimitCrossed, KudoLimits, KudoListQuery, KudoRepository, NewKudo } from '../ports/KudoRepository'
 
 const inside = (at: Date, interval: Interval) => at >= interval.from && at < interval.to
@@ -45,6 +45,20 @@ export class InMemoryKudoRepository implements KudoRepository {
   async list(query: KudoListQuery) {
     this.listCalls.push(query)
     return ok({ items: [] as KudoFeedItem[], nextCursor: null })
+  }
+
+  /** What `latest()` answers; set it in a test. */
+  latestKudo: PublicKudo | null = null
+  async latest(): Promise<Result<PublicKudo | null, InfrastructureError>> {
+    return ok(this.latestKudo)
+  }
+
+  /** What `topReceivers()` answers (cut to `limit`); the calls are recorded. */
+  ranking: readonly TopReceiver[] = []
+  readonly topReceiversCalls: { month: Interval; limit: number }[] = []
+  async topReceivers(month: Interval, limit: number): Promise<Result<readonly TopReceiver[], InfrastructureError>> {
+    this.topReceiversCalls.push({ month, limit })
+    return ok(this.ranking.slice(0, limit))
   }
 
   private sum(where: (k: Kudo) => boolean): number {

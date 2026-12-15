@@ -1,9 +1,12 @@
 import { makeContainer } from '@/lib/infra/composition/container'
 import { ProblemMessage } from '../_components/ProblemMessage'
+import { WALL_TOP_RECEIVERS } from '../_components/wall/TopReceivers'
 import { Wall } from '../_components/wall/Wall'
 import { handleGetRemainingAllowance } from '../_server/allowance'
 import { handleListKudoRecipients, handleListKudos, wallCategory } from '../_server/kudos'
+import { handleListTopReceivers } from '../_server/welcome'
 import { requireSignedIn } from '../_shell/currentUser'
+import { myPoints } from '../_shell/myPoints'
 
 export const metadata = { title: 'Wall · Kudos' }
 
@@ -12,10 +15,12 @@ export default async function WallPage({ searchParams }: { searchParams: Promise
   const category = wallCategory((await searchParams).category)
   const container = makeContainer()
 
-  const [page, allowance, recipients] = await Promise.all([
+  const [page, allowance, recipients, points, top] = await Promise.all([
     handleListKudos(container.listKudos, category === undefined ? undefined : { category }),
     handleGetRemainingAllowance(container.getRemainingAllowance),
     handleListKudoRecipients(container.listKudoRecipients),
+    myPoints(),
+    handleListTopReceivers(container.listTopReceivers, { limit: WALL_TOP_RECEIVERS }),
   ])
 
   if (!page.ok) {
@@ -35,6 +40,8 @@ export default async function WallPage({ searchParams }: { searchParams: Promise
       key={category ?? 'all'}
       initialPage={page.data}
       initialAllowance={allowance.ok ? allowance.data : null}
+      points={points.ok ? points.data : null}
+      initialTop={top.ok ? top.data : null}
       recipients={recipients.ok ? recipients.data : []}
       category={category}
       timeZone={container.config.timeZone}
