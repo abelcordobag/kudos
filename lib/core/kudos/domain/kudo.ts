@@ -38,3 +38,6 @@ export const REACTION_EMOJI: Readonly<Record<Reaction, string>> = {
   heart: '❤️',
   rocket: '🚀',
 }
+
+export const isKudoCategory = (value: string): value is KudoCategory => (KUDO_CATEGORIES as readonly string[]).includes(value)
+export const isReaction = (value: string): value is Reaction => (REACTIONS as readonly string[]).includes(value)

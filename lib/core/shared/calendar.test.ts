@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayKey, monthKey, startOfDay, startOfMonth, startOfNextMonth, zonedParts } from './calendar'
+import { dayKey, dayOf, monthKey, monthOf, startOfDay, startOfMonth, startOfNextDay, startOfNextMonth, zonedParts } from './calendar'
 
 const NY = 'America/New_York'
 const at = (iso: string) => new Date(iso)
@@ -45,5 +45,12 @@ describe('calendar in the company time zone', () => {
   it('works for any IANA zone', () => {
     expect(startOfMonth(at('2026-07-15T00:00:00Z'), 'Asia/Tokyo')).toEqual(at('2026-06-30T15:00:00Z'))
     expect(startOfMonth(at('2026-07-15T00:00:00Z'), 'UTC')).toEqual(at('2026-07-01T00:00:00Z'))
+  })
+
+  it('gives half-open day and month intervals in the zone, including 23-hour days', () => {
+    expect(dayOf(at('2026-12-15T04:30:00Z'), NY)).toEqual({ from: at('2026-12-14T05:00:00Z'), to: at('2026-12-15T05:00:00Z') })
+    expect(startOfNextDay(at('2026-03-08T12:00:00Z'), NY)).toEqual(at('2026-03-09T04:00:00Z'))
+    expect(startOfNextDay(at('2026-12-31T12:00:00Z'), NY)).toEqual(at('2027-01-01T05:00:00Z'))
+    expect(monthOf(at('2026-12-01T03:00:00Z'), NY)).toEqual({ from: at('2026-11-01T04:00:00Z'), to: at('2026-12-01T05:00:00Z') })
   })
 })
