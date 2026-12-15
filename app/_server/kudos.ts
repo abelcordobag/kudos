@@ -1,8 +1,10 @@
 // Entry-adapter handlers for kudos: parse, brand ids, execute, map _tag.
 // No business rules here: every rule is enforced by the use-case.
 import { z } from 'zod'
+import { isKudoCategory, type KudoCategory } from '@/lib/core/kudos/domain/kudo'
 import type { Kudo, KudoCursor, KudoFeedItem } from '@/lib/core/kudos/domain/types'
 import type { GiveKudo } from '@/lib/core/kudos/use-cases/GiveKudo'
+import type { ListKudoRecipients } from '@/lib/core/kudos/use-cases/ListKudoRecipients'
 import type { ListKudos } from '@/lib/core/kudos/use-cases/ListKudos'
 import type { ToggleReaction, ToggleReactionOutput } from '@/lib/core/kudos/use-cases/ToggleReaction'
 import { KudoId, UserId } from '@/lib/core/shared/ids'
@@ -105,3 +107,21 @@ export async function handleToggleReaction(
   const result = await useCase.execute({ kudoId: kudoId.value, reaction: parsed.data.reaction })
   return result.ok ? success(result.value) : failure(result.error)
 }
+
+export interface KudoRecipientDto {
+  readonly id: string
+  readonly name: string
+  readonly avatarUrl: string | null
+}
+
+export async function handleListKudoRecipients(useCase: Runs<ListKudoRecipients>): Promise<ActionResult<readonly KudoRecipientDto[]>> {
+  const result = await useCase.execute()
+  return result.ok ? success(result.value.map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }))) : failure(result.error)
+}
+
+/**
+ * The Wall's `?category=` search param: one of the domain's categories, or
+ * undefined ("All") for anything else, including unknown or repeated values.
+ */
+export const wallCategory = (raw: string | string[] | undefined): KudoCategory | undefined =>
+  typeof raw === 'string' && isKudoCategory(raw) ? raw : undefined

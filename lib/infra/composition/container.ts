@@ -3,6 +3,7 @@ import { GetMonthlyAllowance } from '@/lib/core/allowance/use-cases/GetMonthlyAl
 import { GetRemainingAllowance } from '@/lib/core/allowance/use-cases/GetRemainingAllowance'
 import { SetMonthlyAllowance } from '@/lib/core/allowance/use-cases/SetMonthlyAllowance'
 import { GiveKudo } from '@/lib/core/kudos/use-cases/GiveKudo'
+import { ListKudoRecipients } from '@/lib/core/kudos/use-cases/ListKudoRecipients'
 import { ListKudos } from '@/lib/core/kudos/use-cases/ListKudos'
 import { ToggleReaction } from '@/lib/core/kudos/use-cases/ToggleReaction'
 import type { AppConfig } from '@/lib/core/shared/config'
@@ -50,6 +51,7 @@ export interface Container {
   readonly canAccessAdmin: CanAccessAdmin
   readonly giveKudo: GiveKudo
   readonly listKudos: ListKudos
+  readonly listKudoRecipients: ListKudoRecipients
   readonly toggleReaction: ToggleReaction
   readonly getRemainingAllowance: GetRemainingAllowance
   readonly getMonthlyAllowance: GetMonthlyAllowance
@@ -158,6 +160,9 @@ export function makeContainer(): Container {
     },
     get listKudos() {
       return new ListKudos(identity(), kudoPolicy, kudosRepository())
+    },
+    get listKudoRecipients() {
+      return new ListKudoRecipients(identity(), kudoPolicy, usersRepository())
     },
     get toggleReaction() {
       return new ToggleReaction(identity(), kudoPolicy, new DrizzleReactionRepository(db()), clock)

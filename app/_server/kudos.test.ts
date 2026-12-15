@@ -52,6 +52,7 @@ describe('giveKudo action', () => {
 
   it.each([
     ['points above 50', { points: 999 }, 'Validation', 'points'],
+    ['60 points (the modal would block it)', { points: 60 }, 'Validation', 'points'],
     ['points below 5', { points: 1 }, 'Validation', 'points'],
     ['a message over 280 characters', { message: 'x'.repeat(281) }, 'Validation', 'message'],
     ['an unknown category', { category: 'whatever' }, 'Validation', 'category'],
@@ -157,5 +158,27 @@ describe('toggleReaction action', () => {
 
     expect(badReaction.ok === false && badReaction.error.field).toBe('reaction')
     expect(badKudo.ok === false && badKudo.error.field).toBe('kudoId')
+  })
+})
+
+describe('wall helpers', () => {
+  it('reads ?category= only when it is one of the domain categories; anything else means All', async () => {
+    const { wallCategory } = await import('./kudos')
+
+    expect(wallCategory('made_work_fun')).toBe('made_work_fun')
+    expect(wallCategory('nope')).toBeUndefined()
+    expect(wallCategory(['made_work_fun', 'saved_the_day'])).toBeUndefined()
+    expect(wallCategory(undefined)).toBeUndefined()
+  })
+
+  it('lists recipients as plain data', async () => {
+    const { handleListKudoRecipients } = await import('./kudos')
+    const { ListKudoRecipients } = await import('@/lib/core/kudos/use-cases/ListKudoRecipients')
+    const users = new InMemoryUserRepository().add(sender.id, 'Sender').add(receiverId, 'Receiver')
+
+    expect(await handleListKudoRecipients(new ListKudoRecipients(signedInAs(sender), allowAllKudos, users))).toEqual({
+      ok: true,
+      data: [{ id: 'u-receiver', name: 'Receiver', avatarUrl: null }],
+    })
   })
 })
