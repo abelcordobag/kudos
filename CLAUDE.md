@@ -84,8 +84,20 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 
 - Kernel: `lib/core/shared/{result,errors,ids,identity,clock}.ts`
 - Use-case shape and its test with fakes: `lib/core/shared/use-case.test.ts`
-- Adapter: `lib/infra/shared/SystemClock.ts`
+- Use-case (real): `lib/core/user/use-cases/ListActiveUsers.ts` and its test with a fake `UserRepository`
+- Port: `lib/core/user/ports/UserRepository.ts`
+- Adapter: `lib/infra/user/DrizzleUserRepository.ts` (and its test on an in-memory SQLite database); `lib/infra/shared/SystemClock.ts`
 - Composition: `lib/infra/composition/container.ts`
+
+### Data
+
+- Schema: `lib/infra/shared/db/schema.ts`, shared by every context's Drizzle adapters. Migrations are generated (`npm run db:generate`) and committed; never hand-written. CI fails if the schema and the migrations differ.
+- Domain vocabulary (categories, points limits, reward types, redemption statuses, reactions) lives in `lib/core/<context>/domain`; the schema's CHECK constraints are built from it.
+- Timestamps are UTC epoch milliseconds. Months and days are computed in the company time zone (`APP_TIMEZONE`, default `America/New_York`) with `lib/core/shared/calendar.ts`, never in UTC or server-local time.
+- No balance columns: balances are recomputed from kudos and redemptions.
+- No row is ever deleted. The `kudos/no-hard-deletes` lint block fails on `.delete(` and on `DELETE FROM` in `lib/infra` and `scripts`. `npm run db:reset` deletes the SQLite file and recreates it; the seed only inserts into an empty database.
+- Adapter tests run on `inMemoryDatabase()` (`lib/infra/shared/db/testing/`), injected through the adapter's constructor.
+- `container.maintenance` (migrate, seed, recreate) is for the `npm run db:*` scripts only; lint forbids it in `app/`.
 
 ## Quality and security
 

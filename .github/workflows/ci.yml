@@ -35,6 +35,15 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Migrations match the schema
+        run: |
+          npm run db:generate
+          if [ -n "$(git status --porcelain -- lib/infra/shared/db/migrations)" ]; then
+            echo "::error::The schema changed without a migration. Run npm run db:generate and commit the result."
+            git status --porcelain -- lib/infra/shared/db/migrations
+            exit 1
+          fi
+
   build:
     name: Production build
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
