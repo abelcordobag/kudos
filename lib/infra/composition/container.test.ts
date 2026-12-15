@@ -17,11 +17,11 @@ describe('makeContainer', () => {
     expect(container.config.timeZone).toBe('Europe/Madrid')
   })
 
-  it('refuses to recreate the database in production', () => {
+  it('refuses to recreate the database in production', async () => {
     vi.stubEnv('NODE_ENV', 'production')
     vi.stubEnv('DATABASE_PATH', ':memory:')
 
-    const result = makeContainer().maintenance.recreate()
+    const result = await makeContainer().maintenance.recreate()
 
     expect(result.ok === false && result.error._tag).toBe('Conflict')
   })
@@ -74,4 +74,33 @@ describe('makeContainer', () => {
 
     expect(result.ok === false && result.error._tag).toBe('Unauthorized')
   })
+
+  it('restores the demo data on an open database without deleting the file (db:reset)', async () => {
+    vi.stubEnv('DATABASE_PATH', ':memory:')
+    const container = makeContainer()
+    container.maintenance.migrate()
+
+    const restored = await container.maintenance.recreate()
+    const listed = await container.listActiveUsers.execute()
+
+    expect(restored).toEqual({ ok: true, value: { users: 12, kudos: 30, rewards: 8 } })
+    expect(listed.ok && listed.value).toHaveLength(12)
+  })
+
+  it('answers the health check from the database', async () => {
+    vi.stubEnv('DATABASE_PATH', ':memory:')
+    expect((await makeContainer().checkHealth.execute()).ok).toBe(true)
+
+    vi.stubEnv('DATABASE_PATH', '')
+    const down = await makeContainer().checkHealth.execute()
+    expect(down.ok === false && down.error._tag).toBe('Infrastructure')
+  })
+
+  it('keeps the demo reset disabled when DEMO_RESET_INTERVAL_HOURS is unset', async () => {
+    vi.stubEnv('DATABASE_PATH', ':memory:')
+    vi.stubEnv('DEMO_RESET_INTERVAL_HOURS', '')
+
+    expect(await makeContainer().maintenance.runDemoResetIfDue.execute()).toEqual({ ok: true, value: { kind: 'disabled' } })
+  })
+
 })

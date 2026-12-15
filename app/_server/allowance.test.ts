@@ -1,3 +1,4 @@
+import { InMemoryAuditLog } from '@/lib/core/shared/testing/InMemoryAuditLog'
 import { describe, expect, it } from 'vitest'
 import type { AllowancePolicy } from '@/lib/core/allowance/ports/AllowancePolicy'
 import { InMemoryAllowanceSettingRepository } from '@/lib/core/allowance/testing/InMemoryAllowanceSettingRepository'
@@ -15,7 +16,7 @@ describe('setMonthlyAllowance action', () => {
   it('rejects a member calling it directly', async () => {
     const setting = new InMemoryAllowanceSettingRepository(100)
 
-    const result = await handleSetMonthlyAllowance(new SetMonthlyAllowance(signedInAs(member()), adminsSet, setting, clock), { monthlyAllowance: 500 })
+    const result = await handleSetMonthlyAllowance(new SetMonthlyAllowance(signedInAs(member()), adminsSet, setting, clock, new InMemoryAuditLog()), { monthlyAllowance: 500 })
 
     expect(result.ok === false && result.error.tag).toBe('Unauthorized')
     expect(setting.changes).toHaveLength(0)
@@ -28,7 +29,7 @@ describe('setMonthlyAllowance action', () => {
   ])('rejects %o', async (input, field) => {
     const setting = new InMemoryAllowanceSettingRepository(100)
 
-    const result = await handleSetMonthlyAllowance(new SetMonthlyAllowance(signedInAs(admin()), adminsSet, setting, clock), input)
+    const result = await handleSetMonthlyAllowance(new SetMonthlyAllowance(signedInAs(admin()), adminsSet, setting, clock, new InMemoryAuditLog()), input)
 
     expect(result.ok === false && result.error.tag).toBe('Validation')
     if (field) expect(result.ok === false && result.error.field).toBe(field)
@@ -38,7 +39,7 @@ describe('setMonthlyAllowance action', () => {
   it('returns the new value for an admin', async () => {
     const setting = new InMemoryAllowanceSettingRepository(100)
 
-    const result = await handleSetMonthlyAllowance(new SetMonthlyAllowance(signedInAs(admin()), adminsSet, setting, clock), { monthlyAllowance: 120 })
+    const result = await handleSetMonthlyAllowance(new SetMonthlyAllowance(signedInAs(admin()), adminsSet, setting, clock, new InMemoryAuditLog()), { monthlyAllowance: 120 })
 
     expect(result).toEqual({ ok: true, data: { monthlyAllowance: 120 } })
   })

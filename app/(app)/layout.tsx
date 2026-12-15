@@ -1,25 +1,32 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { makeContainer } from '@/lib/infra/composition/container'
 import { logOut } from '../actions/session'
 import { Avatar } from '../_components/Avatar'
+import { DemoBanner } from '../_components/DemoBanner'
 import { NavLinks } from '../_components/NavLinks'
 import { ProblemMessage } from '../_components/ProblemMessage'
 import { ThemeToggle } from '../_components/ThemeToggle'
 import { requireSignedIn } from '../_shell/currentUser'
 
 export default async function AppShell({ children }: { children: ReactNode }) {
+  const banner = <DemoBanner resetIntervalHours={makeContainer().demoConfig.resetIntervalHours} />
   const state = await requireSignedIn()
   if (state.kind === 'failed') {
     return (
-      <main className="px-4 py-16">
-        <ProblemMessage title="Something went wrong">Please try again in a moment.</ProblemMessage>
-      </main>
+      <>
+        {banner}
+        <main className="px-4 py-16">
+          <ProblemMessage title="Something went wrong">Please try again in a moment.</ProblemMessage>
+        </main>
+      </>
     )
   }
   const { user } = state
 
   return (
     <div className="min-h-dvh">
+      {banner}
       <header className="border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-3">

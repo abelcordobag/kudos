@@ -1,3 +1,5 @@
+import { FixedClock } from '@/lib/core/shared/testing/FixedClock'
+import { InMemoryAuditLog } from '@/lib/core/shared/testing/InMemoryAuditLog'
 import { describe, expect, it } from 'vitest'
 import { InfrastructureError } from '../../shared/errors'
 import type { Caller, IdentityProvider } from '../../shared/identity'
@@ -81,7 +83,7 @@ describe('LogIn', () => {
   it('starts a session as the chosen active user', async () => {
     const session = new InMemorySessionStore()
 
-    const result = await new LogIn(users(), session).execute({ userId: ana.id })
+    const result = await new LogIn(users(), session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))).execute({ userId: ana.id })
 
     expect(result.ok).toBe(true)
     expect(session.current).toBe(ana.id)
@@ -90,8 +92,8 @@ describe('LogIn', () => {
   it('returns NotFound and starts no session for a soft-deleted or unknown user', async () => {
     const session = new InMemorySessionStore()
 
-    const deleted = await new LogIn(users().softDelete(ana.id), session).execute({ userId: ana.id })
-    const unknown = await new LogIn(users(), session).execute({ userId: testUserId('u-nobody') })
+    const deleted = await new LogIn(users().softDelete(ana.id), session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))).execute({ userId: ana.id })
+    const unknown = await new LogIn(users(), session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))).execute({ userId: testUserId('u-nobody') })
 
     expect(deleted.ok === false && deleted.error._tag).toBe('NotFound')
     expect(unknown.ok === false && unknown.error._tag).toBe('NotFound')
@@ -101,7 +103,7 @@ describe('LogIn', () => {
   it('passes a session store failure through', async () => {
     const session = Object.assign(new InMemorySessionStore(), { failing: true })
 
-    const result = await new LogIn(users(), session).execute({ userId: ana.id })
+    const result = await new LogIn(users(), session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))).execute({ userId: ana.id })
 
     expect(result.ok === false && result.error._tag).toBe('Infrastructure')
   })
@@ -112,7 +114,47 @@ describe('LogOut', () => {
     const session = new InMemorySessionStore()
     session.current = ana.id
 
-    expect((await new LogOut(session).execute()).ok).toBe(true)
+    expect((await new LogOut(nobodySignedIn, session, new InMemoryAuditLog(), new FixedClock(new Date('2026-12-14T15:00:00Z'))).execute()).ok).toBe(true)
     expect(session.current).toBeNull()
+  })
+})
+
+describe('session audit', () => {
+  const at = new Date('2026-12-14T15:00:00Z')
+
+  it('records a login as the chosen user, and a refused one without an actor', async () => {
+    const audit = new InMemoryAuditLog()
+
+    await new LogIn(users(), new InMemorySessionStore(), audit, new FixedClock(at)).execute({ userId: ana.id })
+    await new LogIn(users().softDelete(boss.id), new InMemorySessionStore(), audit, new FixedClock(at)).execute({ userId: boss.id })
+
+    expect(audit.entries).toEqual([
+      { actorId: ana.id, action: 'session.login', targetId: ana.id, outcome: 'ok', at },
+      { actorId: null, action: 'session.login', targetId: boss.id, outcome: 'NotFound', at },
+    ])
+  })
+
+  it('logs out the caller and records who left', async () => {
+    const audit = new InMemoryAuditLog()
+    const session = new InMemorySessionStore()
+    session.current = ana.id
+
+    await new LogOut(signedInAs(ana), session, audit, new FixedClock(at)).execute()
+
+    expect(session.current).toBeNull()
+    expect(audit.entries).toEqual([{ actorId: ana.id, action: 'session.logout', targetId: ana.id, outcome: 'ok', at }])
+  })
+
+  it('never fails because the session is already invalid: clears it and records no actor', async () => {
+    const audit = new InMemoryAuditLog()
+    const session = new InMemorySessionStore()
+    session.current = ana.id
+
+    const result = await new LogOut(nobodySignedIn, session, audit, new FixedClock(at)).execute()
+    const broken = await new LogOut(identityDown, session, audit, new FixedClock(at)).execute()
+
+    expect(result.ok && broken.ok).toBe(true)
+    expect(session.current).toBeNull()
+    expect(audit.entries.map((e) => e.actorId)).toEqual([null, null])
   })
 })

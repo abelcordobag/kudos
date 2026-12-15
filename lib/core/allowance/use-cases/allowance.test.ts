@@ -1,3 +1,4 @@
+import { InMemoryAuditLog } from '@/lib/core/shared/testing/InMemoryAuditLog'
 import { describe, expect, it } from 'vitest'
 import { InMemoryKudoRepository } from '../../kudos/testing/InMemoryKudoRepository'
 import { Role } from '../../shared/identity'
@@ -70,7 +71,7 @@ describe('SetMonthlyAllowance', () => {
   it('lets an admin set it, recording who and when', async () => {
     const setting = new InMemoryAllowanceSettingRepository(100)
 
-    const result = await new SetMonthlyAllowance(signedInAs(boss), adminsSet, setting, new FixedClock(at)).execute({ monthlyAllowance: 120 })
+    const result = await new SetMonthlyAllowance(signedInAs(boss), adminsSet, setting, new FixedClock(at), new InMemoryAuditLog()).execute({ monthlyAllowance: 120 })
 
     expect(result).toEqual({ ok: true, value: 120 })
     expect(setting.changes).toEqual([{ value: 120, by: boss.id, at }])
@@ -79,7 +80,7 @@ describe('SetMonthlyAllowance', () => {
   it('returns Unauthorized for a non-admin and changes nothing', async () => {
     const setting = new InMemoryAllowanceSettingRepository(100)
 
-    const result = await new SetMonthlyAllowance(signedInAs(person), adminsSet, setting, new FixedClock(at)).execute({ monthlyAllowance: 120 })
+    const result = await new SetMonthlyAllowance(signedInAs(person), adminsSet, setting, new FixedClock(at), new InMemoryAuditLog()).execute({ monthlyAllowance: 120 })
 
     expect(result.ok === false && result.error._tag).toBe('Unauthorized')
     expect(setting.changes).toHaveLength(0)
@@ -89,7 +90,7 @@ describe('SetMonthlyAllowance', () => {
     const asked: string[] = []
     const policy: AllowancePolicy = { can: (_c, action) => (asked.push(action), true) }
 
-    await new SetMonthlyAllowance(signedInAs(boss), policy, new InMemoryAllowanceSettingRepository(), new FixedClock(at)).execute({ monthlyAllowance: 10 })
+    await new SetMonthlyAllowance(signedInAs(boss), policy, new InMemoryAllowanceSettingRepository(), new FixedClock(at), new InMemoryAuditLog()).execute({ monthlyAllowance: 10 })
 
     expect(asked).toEqual(['set'])
   })
@@ -97,14 +98,14 @@ describe('SetMonthlyAllowance', () => {
   it.each([-1, 1001, 12.5])('returns Validation for %d and changes nothing', async (monthlyAllowance) => {
     const setting = new InMemoryAllowanceSettingRepository(100)
 
-    const result = await new SetMonthlyAllowance(signedInAs(boss), adminsSet, setting, new FixedClock(at)).execute({ monthlyAllowance })
+    const result = await new SetMonthlyAllowance(signedInAs(boss), adminsSet, setting, new FixedClock(at), new InMemoryAuditLog()).execute({ monthlyAllowance })
 
     expect(result.ok === false && result.error._tag).toBe('Validation')
     expect(setting.changes).toHaveLength(0)
   })
 
   it('returns Unauthorized without a caller', async () => {
-    const result = await new SetMonthlyAllowance(nobodySignedIn, allowAll, new InMemoryAllowanceSettingRepository(), new FixedClock(at)).execute({
+    const result = await new SetMonthlyAllowance(nobodySignedIn, allowAll, new InMemoryAllowanceSettingRepository(), new FixedClock(at), new InMemoryAuditLog()).execute({
       monthlyAllowance: 10,
     })
 

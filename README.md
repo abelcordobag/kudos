@@ -4,7 +4,7 @@ Peer recognition for teams: give kudos with points from a monthly allowance and 
 
 ## Setup
 
-Requires Node.js 22 or newer (CI runs on 24) and npm.
+Requires Node.js 22 (pinned in `engines` and `.nvmrc`; CI and the deploy run on 22) and npm.
 
 ```bash
 npm install
@@ -23,7 +23,7 @@ npm run dev            # http://localhost:3000
 | `npm run db:generate` | Generate a migration after changing the schema |
 | `npm run db:migrate` | Apply pending migrations to `DATABASE_PATH` |
 | `npm run db:seed` | Insert the demo data into an empty database |
-| `npm run db:reset` | Delete the database file and recreate it: migrations, then seed |
+| `npm run db:reset` | Apply the migrations, then restore the demo data in one transaction (works while the app runs; keeps the audit trail) |
 
 ## Environment variables
 
@@ -35,12 +35,16 @@ Listed in [.env.example](.env.example). Never commit real values.
 | `SESSION_SECRET` | Signs the demo session cookie. At least 32 random characters; without it nobody can sign in. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. |
 | `APP_TIMEZONE` | IANA time zone of the company (default `America/New_York`). Months, the allowance and the daily limit are computed in it. |
 | `LLM_PROVIDER`, `LLM_API_KEY` | Provider and key for the monthly recap. |
+| `AUDIT_IP_SALT` | Salt for the audit trail's IP hash. At least 32 random characters. Without it, audit rows have no IP hash. |
+| `DEMO_RESET_INTERVAL_HOURS` | Public demo only: hours between automatic resets of the demo data. Empty disables the reset. |
 
 ## Database and demo data
 
 The schema is in `lib/infra/shared/db/schema.ts`. Migrations are generated from it with `npm run db:generate` into `lib/infra/shared/db/migrations/` and committed; SQL is never written by hand. CI fails when the schema changes without a migration.
 
-`npm run db:seed` inserts 12 people (one admin), 30 kudos spread over the current month in `APP_TIMEZONE`, 8 example rewards and the default allowance of 100 points. It only inserts: if the database already has data it stops and asks for `npm run db:reset`. Nothing in the application deletes rows; `db:reset` deletes the SQLite file itself and recreates it, and refuses to run when `NODE_ENV=production`.
+`npm run db:seed` inserts 12 people (one admin), 30 kudos spread over the current month in `APP_TIMEZONE`, 8 example rewards and the default allowance of 100 points. It only inserts: if the database already has data it stops and asks for `npm run db:reset`. Nothing in the application deletes rows, with one approved exception: restoring the demo data (`db:reset` and the public demo's periodic reset) empties the demo tables and reinserts the seed in one transaction. It never touches the audit trail, and `db:reset` refuses to run when `NODE_ENV=production`.
+
+On start the server applies the migrations and seeds an empty database, so a fresh deploy needs no manual step.
 
 Balances are never stored: received, reserved and spent points are computed from kudos and redemptions.
 
@@ -84,3 +88,26 @@ lib/infra/composition/       makeContainer(), the only place adapters are instan
 Contexts: `kudos`, `allowance`, `rewards`, `redemption`, `recap`, `user`.
 
 The database is SQLite with Drizzle. The core does not know that: moving to Postgres means writing new adapters in `lib/infra` and changing the connection in the composition root.
+
+## Audit trail
+
+Every write (giving a kudo, reacting, changing the allowance, logging in and out; later redeeming, approving, rejecting and reward changes) adds one row to `audit_log`, accepted or rejected: actor, action, target id, outcome, time and a salted hash of the client IP. It stores ids only (never kudo text) and never the raw IP. It is not shown in the UI and survives the demo reset.
+
+## Deploy (public demo on Railway)
+
+One service, one replica, SQLite on a Railway volume. Railway builds with **Railpack** (its default builder) on Node.js 22, taken from `engines.node` in `package.json`. `better-sqlite3` needs no compilation there: it ships a prebuilt `linux-x64` binary built on Node-API. `railway.json` sets the build and start commands, the health check (`/healthz`) and the restart policy.
+
+1. In Railway, create a project from the GitHub repository and pick the `main` branch.
+2. On the service, add a volume mounted at `/data`.
+3. Add the variables (Service → Variables). Generate each secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` and paste it only into Railway:
+   - `DATABASE_PATH` = `/data/kudos.db`
+   - `SESSION_SECRET` (secret)
+   - `AUDIT_IP_SALT` (secret)
+   - `APP_TIMEZONE` (for example `America/New_York`)
+   - `DEMO_RESET_INTERVAL_HOURS` = `6`
+   - `LLM_PROVIDER`, `LLM_API_KEY` when the recap exists
+4. Keep the replica count at 1 (SQLite is a single file on one volume).
+5. Settings → Networking → Generate domain. Railway serves it over HTTPS.
+6. Deploy. On start the server migrates, seeds the empty database, and starts the reset tick. `GET /healthz` answers 200 once the database is reachable.
+
+The build never opens the database (the volume is mounted only at runtime). The reset runs inside the server every `DEMO_RESET_INTERVAL_HOURS`, counted from the last reset stored in the database. There is no endpoint or button for it.

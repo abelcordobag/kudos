@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import Database from 'better-sqlite3'
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
@@ -42,11 +42,3 @@ export const applyMigrations = (db: KudosDatabase): void => {
   migrate(db, { migrationsFolder: MIGRATIONS_FOLDER })
 }
 
-/**
- * Removes the database file and its WAL/SHM/journal companions. Used only by
- * `npm run db:reset`; the connection must be closed first.
- */
-export const removeSqliteFiles = (path: string): void => {
-  if (path === IN_MEMORY) return
-  for (const suffix of ['', '-wal', '-shm', '-journal']) rmSync(`${path}${suffix}`, { force: true })
-}

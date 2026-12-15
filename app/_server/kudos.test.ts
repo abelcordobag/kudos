@@ -1,5 +1,6 @@
 // Server actions called directly, with input the UI would never send. Every
 // rule must still be rejected: by the schema (shape) or by the use-case (rules).
+import { InMemoryAuditLog } from '@/lib/core/shared/testing/InMemoryAuditLog'
 import { describe, expect, it } from 'vitest'
 import { InMemoryAllowanceSettingRepository } from '@/lib/core/allowance/testing/InMemoryAllowanceSettingRepository'
 import { InMemoryKudoRepository } from '@/lib/core/kudos/testing/InMemoryKudoRepository'
@@ -24,7 +25,7 @@ const giveKudo = (identity: IdentityProvider = signedInAs(sender)) => {
   const users = new InMemoryUserRepository().add(sender.id).add(receiverId)
   const useCase = new GiveKudo(identity, allowAllKudos, users, kudos, new InMemoryAllowanceSettingRepository(100), clock, {
     timeZone: 'America/New_York',
-  })
+  }, new InMemoryAuditLog())
   return { useCase, kudos }
 }
 
@@ -143,7 +144,7 @@ describe('listKudos action', () => {
 })
 
 describe('toggleReaction action', () => {
-  const useCase = new ToggleReaction(signedInAs(sender), allowAllKudos, { toggle: async () => ok({ active: true }) }, clock)
+  const useCase = new ToggleReaction(signedInAs(sender), allowAllKudos, { toggle: async () => ok({ active: true }) }, clock, new InMemoryAuditLog())
 
   it('returns the new state of the reaction', async () => {
     expect(await handleToggleReaction(useCase, { kudoId: 'k-1', reaction: 'rocket' })).toEqual({

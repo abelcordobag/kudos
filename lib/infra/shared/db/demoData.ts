@@ -23,19 +23,26 @@ export interface DemoData {
   readonly settings: typeof appSettings.$inferInsert
 }
 
-const PEOPLE: readonly { name: string; role: Role }[] = [
-  { name: 'Ava Thompson', role: Role.Admin },
-  { name: 'Liam Carter', role: Role.Member },
-  { name: 'Sofia Martinez', role: Role.Member },
-  { name: 'Noah Patel', role: Role.Member },
-  { name: 'Mia Chen', role: Role.Member },
-  { name: 'Ethan Brooks', role: Role.Member },
-  { name: 'Isabella Rossi', role: Role.Member },
-  { name: 'Lucas Silva', role: Role.Member },
-  { name: 'Amara Okafor', role: Role.Member },
-  { name: 'Daniel Kim', role: Role.Member },
-  { name: 'Chloe Dubois', role: Role.Member },
-  { name: 'Mateo Garcia', role: Role.Member },
+/**
+ * People have fixed ids so a demo reset puts back the same users: a session
+ * started before a reset still resolves to its (seeded) user, and the audit
+ * trail keeps pointing at the same people. Everything else gets new ids.
+ */
+const personId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+const PEOPLE: readonly { id: string; name: string; role: Role }[] = [
+  { id: personId(1), name: 'Ava Thompson', role: Role.Admin },
+  { id: personId(2), name: 'Liam Carter', role: Role.Member },
+  { id: personId(3), name: 'Sofia Martinez', role: Role.Member },
+  { id: personId(4), name: 'Noah Patel', role: Role.Member },
+  { id: personId(5), name: 'Mia Chen', role: Role.Member },
+  { id: personId(6), name: 'Ethan Brooks', role: Role.Member },
+  { id: personId(7), name: 'Isabella Rossi', role: Role.Member },
+  { id: personId(8), name: 'Lucas Silva', role: Role.Member },
+  { id: personId(9), name: 'Amara Okafor', role: Role.Member },
+  { id: personId(10), name: 'Daniel Kim', role: Role.Member },
+  { id: personId(11), name: 'Chloe Dubois', role: Role.Member },
+  { id: personId(12), name: 'Mateo Garcia', role: Role.Member },
 ]
 
 const MESSAGES: readonly string[] = [
@@ -85,7 +92,7 @@ export const buildDemoData = ({ now, timeZone, newId }: DemoDataInput): DemoData
   const createdAt = new Date(monthStart - 30 * DAY_MS)
 
   const people = PEOPLE.map((person) => ({
-    id: newId(),
+    id: person.id,
     name: person.name,
     email: emailOf(person.name),
     role: person.role,

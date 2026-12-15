@@ -1,6 +1,7 @@
 // The limits live in the adapter's transaction, so the rules are also run
 // end to end: real use-cases, real Drizzle adapters on in-memory SQLite, real
 // role policies. Only the IdentityProvider and the Clock are fakes.
+import { InMemoryAuditLog } from '@/lib/core/shared/testing/InMemoryAuditLog'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { GetRemainingAllowance } from '@/lib/core/allowance/use-cases/GetRemainingAllowance'
 import { SetMonthlyAllowance } from '@/lib/core/allowance/use-cases/SetMonthlyAllowance'
@@ -43,6 +44,7 @@ describe('kudo and allowance rules against the Drizzle adapters', () => {
       new DrizzleAllowanceSettingRepository(connection.db),
       clock,
       config,
+      new InMemoryAuditLog(),
     )
   const remainingFor = (caller: Caller) =>
     new GetRemainingAllowance(
@@ -54,7 +56,7 @@ describe('kudo and allowance rules against the Drizzle adapters', () => {
       config,
     )
   const setAllowanceAs = (caller: Caller) =>
-    new SetMonthlyAllowance(signedInAs(caller), new RoleAllowancePolicy(), new DrizzleAllowanceSettingRepository(connection.db), clock)
+    new SetMonthlyAllowance(signedInAs(caller), new RoleAllowancePolicy(), new DrizzleAllowanceSettingRepository(connection.db), clock, new InMemoryAuditLog())
 
   const kudo = (over: Partial<GiveKudoInput> = {}): GiveKudoInput => ({
     receiverId,
