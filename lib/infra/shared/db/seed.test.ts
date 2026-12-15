@@ -158,7 +158,7 @@ describe('seedDemoData', () => {
     const data = buildDemoData({ now: new Date('2026-12-14T15:30:00Z'), timeZone: NY, newId: () => 'x' })
     const fingerprint = createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16)
 
-    expect({ version: DEMO_SEED_VERSION, fingerprint }).toEqual({ version: 2, fingerprint: '6ad181d97488d595' })
+    expect({ version: DEMO_SEED_VERSION, fingerprint }).toEqual({ version: 3, fingerprint: '6ad181d97488d595' })
   })
 
   it('uses all five categories and more than one points value', () => {

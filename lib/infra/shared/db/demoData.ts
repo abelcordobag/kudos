@@ -17,7 +17,7 @@ import type { appSettings, kudos, rewards, users } from './schema'
  * another version restores the seed at once instead of waiting for the next
  * periodic reset. The seed's fingerprint test fails until it is bumped.
  */
-export const DEMO_SEED_VERSION = 2
+export const DEMO_SEED_VERSION = 3
 
 export interface DemoDataInput {
   readonly now: Date
