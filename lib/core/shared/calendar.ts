@@ -82,6 +82,12 @@ export interface Interval {
   readonly to: Date
 }
 
+/** The local calendar month `year`-`month` (1–12) in `timeZone`. */
+export const monthIntervalOf = (year: number, month: number, timeZone: string): Interval => ({
+  from: instantOfWallTime(timeZone, year, month, 1),
+  to: month === 12 ? instantOfWallTime(timeZone, year + 1, 1, 1) : instantOfWallTime(timeZone, year, month + 1, 1),
+})
+
 /** First instant of the day that contains `instant`, in `timeZone`. */
 export const startOfDay = (instant: Date, timeZone: string): Date => {
   const { year, month, day } = zonedParts(instant, timeZone)

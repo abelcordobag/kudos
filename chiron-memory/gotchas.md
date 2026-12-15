@@ -118,3 +118,17 @@ A non-obvious pitfall or trap, learned the hard way.
 - **Why:** Dev mode compiles routes on first request and reloads after file changes.
 - **Where:** local `/verify-web` runs
 - **Learned:** Build, start, reset the seed, then drive. A click right after a reload can still beat hydration, so wait for `load` and retry once when no answer comes.
+
+## The local .env may carry a real LLM key: override it in the process for verification
+
+- **What:** The worktree's git-ignored `.env` had `LLM_PROVIDER=anthropic` and a key. `next start` with `LLM_PROVIDER=fake LLM_API_KEY=` (or both empty) in the process wins over `.env`, even with empty values; the startup log line names the writer in use.
+- **Why:** A verify run against `.env` as is would call the real model and spend money.
+- **Where:** local `/verify-web` runs of `/recap`
+- **Learned:** Before verifying anything that can call a paid API, read the startup log line that says which writer is active.
+
+## useRouter breaks renderToStaticMarkup tests of a screen
+
+- **What:** A client component calling `useRouter()` from `next/navigation` throws "invariant expected app router to be mounted" when a server screen that contains it is rendered with `renderToStaticMarkup` in a unit test.
+- **Why:** The App Router context exists only inside a running Next app.
+- **Where:** `app/_components/recap/RegenerateButton.tsx` (reloads with `window.location.reload()` after a successful action instead)
+- **Learned:** Keep router hooks out of components that markup tests render, or re-read the page by reloading after the server's answer.

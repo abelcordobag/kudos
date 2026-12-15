@@ -16,8 +16,9 @@ export function NavLinks({ showAdmin }: { showAdmin: boolean }) {
   const links = showAdmin ? [...LINKS, { href: '/admin', label: 'Admin' }] : LINKS
 
   return (
-    <nav aria-label="Main" className="-mx-4 min-w-0 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <ul className="flex gap-1 whitespace-nowrap">
+    <nav aria-label="Main" className="min-w-0">
+      {/* Wraps on narrow screens so every link stays visible (no hidden sideways scroll). */}
+      <ul className="flex flex-wrap gap-1 whitespace-nowrap">
         {links.map(({ href, label }) => {
           const active = href === '/' ? pathname === '/' : pathname.startsWith(href)
           return (

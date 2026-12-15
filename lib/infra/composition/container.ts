@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { createAnthropic } from '@ai-sdk/anthropic'
 import { GetGameRules } from '@/lib/core/allowance/use-cases/GetGameRules'
 import { GetMonthlyAllowance } from '@/lib/core/allowance/use-cases/GetMonthlyAllowance'
 import { GetRemainingAllowance } from '@/lib/core/allowance/use-cases/GetRemainingAllowance'
@@ -17,6 +18,9 @@ import { GetMyPoints } from '@/lib/core/redemption/use-cases/GetMyPoints'
 import { ListMyRedemptions } from '@/lib/core/redemption/use-cases/ListMyRedemptions'
 import { ListPendingRedemptions } from '@/lib/core/redemption/use-cases/ListPendingRedemptions'
 import { RequestRedemption } from '@/lib/core/redemption/use-cases/RequestRedemption'
+import type { RecapWriter } from '@/lib/core/recap/ports/RecapWriter'
+import { GetRecap } from '@/lib/core/recap/use-cases/GetRecap'
+import { RegenerateRecap } from '@/lib/core/recap/use-cases/RegenerateRecap'
 import { CreateReward } from '@/lib/core/rewards/use-cases/CreateReward'
 import { DeactivateReward } from '@/lib/core/rewards/use-cases/DeactivateReward'
 import { DeleteReward } from '@/lib/core/rewards/use-cases/DeleteReward'
@@ -41,6 +45,13 @@ import { RoleKudoPolicy } from '@/lib/infra/kudos/RoleKudoPolicy'
 import { DrizzlePointsLedger } from '@/lib/infra/redemption/DrizzlePointsLedger'
 import { DrizzleRedemptionRepository } from '@/lib/infra/redemption/DrizzleRedemptionRepository'
 import { RoleRedemptionPolicy } from '@/lib/infra/redemption/RoleRedemptionPolicy'
+import { DrizzleRecapDataSource } from '@/lib/infra/recap/DrizzleRecapDataSource'
+import { DrizzleRecapRepository } from '@/lib/infra/recap/DrizzleRecapRepository'
+import { readRecapWriterSettings } from '@/lib/infra/recap/EnvRecapWriterSettings'
+import { RoleRecapPolicy } from '@/lib/infra/recap/RoleRecapPolicy'
+import { TemplateRecapWriter } from '@/lib/infra/recap/TemplateRecapWriter'
+import { UnconfiguredRecapWriter } from '@/lib/infra/recap/UnconfiguredRecapWriter'
+import { VercelAIRecapWriter } from '@/lib/infra/recap/VercelAIRecapWriter'
 import { DrizzleRewardRepository } from '@/lib/infra/rewards/DrizzleRewardRepository'
 import { RoleRewardPolicy } from '@/lib/infra/rewards/RoleRewardPolicy'
 import { DrizzleDemoDataStore } from '@/lib/infra/demo/DrizzleDemoDataStore'
@@ -93,6 +104,9 @@ export interface Container {
   readonly updateReward: UpdateReward
   readonly deactivateReward: DeactivateReward
   readonly deleteReward: DeleteReward
+  // Monthly recap: live stats and charts, the cached AI summary, and regeneration (admin).
+  readonly getRecap: GetRecap
+  readonly regenerateRecap: RegenerateRecap
   // Public reads for the welcome page (no caller, nothing about the viewer).
   readonly getGameRules: GetGameRules
   readonly getLatestKudo: GetLatestKudo
@@ -117,6 +131,24 @@ export interface DatabaseMaintenance {
   readonly runDemoResetIfDue: RunDemoResetIfDue
 }
 
+/**
+ * The recap writer chosen by the environment (EnvRecapWriterSettings): the
+ * Vercel AI SDK with Anthropic when a key is set, the local template writer
+ * with LLM_PROVIDER=fake, otherwise none (the page then shows the cached
+ * summary or a calm "not generated yet").
+ */
+const recapWriter = (clock: Clock): RecapWriter => {
+  const settings = readRecapWriterSettings()
+  switch (settings.kind) {
+    case 'anthropic':
+      return new VercelAIRecapWriter(createAnthropic({ apiKey: settings.apiKey })(settings.model))
+    case 'fake':
+      return new TemplateRecapWriter(() => clock.now())
+    case 'none':
+      return new UnconfiguredRecapWriter()
+  }
+}
+
 // One connection per process. Kept on globalThis so Next.js dev reloads reuse it.
 const holder = globalThis as typeof globalThis & { __kudosSqlite?: { path: string; connection: SqliteConnection } }
 
@@ -138,6 +170,7 @@ export function makeContainer(): Container {
   const allowancePolicy = new RoleAllowancePolicy()
   const redemptionPolicy = new RoleRedemptionPolicy()
   const rewardPolicy = new RoleRewardPolicy()
+  const recapPolicy = new RoleRecapPolicy()
 
   // Database-backed adapters are built on access, so a container that never
   // reads data never opens the database.
@@ -269,6 +302,12 @@ export function makeContainer(): Container {
     },
     get listTopReceivers() {
       return new ListTopReceivers(kudosRepository(), clock, config)
+    },
+    get getRecap() {
+      return new GetRecap(identity(), recapPolicy, new DrizzleRecapDataSource(db()), new DrizzleRecapRepository(db()), recapWriter(clock), clock, config, audit)
+    },
+    get regenerateRecap() {
+      return new RegenerateRecap(identity(), recapPolicy, new DrizzleRecapDataSource(db()), new DrizzleRecapRepository(db()), recapWriter(clock), clock, config, audit)
     },
     get listRewardCatalog() {
       return new ListRewardCatalog(rewardsRepository())

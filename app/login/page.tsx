@@ -119,7 +119,7 @@ export default async function WelcomePage() {
                 ['Cheer on the Wall', 'React with clap, love or rocket. Filter the Wall by category.'],
                 [
                   'Redeem rewards',
-                  'Spend the XP you receive on a half day off, team merch, a gift card or even a cash bonus. HR approves each request.',
+                  'Trade the XP you receive for the rewards your company lists. This demo shows examples: merch, gift cards, a half day off, a cash bonus. HR approves each request.',
                 ],
               ].map(([title, text], i) => (
                 <li key={title} className="flex gap-4 rounded-2xl border border-line bg-surface p-[18px]">

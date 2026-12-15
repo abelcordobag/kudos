@@ -1,19 +1,26 @@
 import { InfrastructureError } from '../../shared/errors'
 import { err, ok } from '../../shared/result'
-import type { DemoDataStore } from '../ports/DemoDataStore'
+import type { DemoDataStore, DemoState } from '../ports/DemoDataStore'
 
 /** Fake DemoDataStore that records restores. */
 export class InMemoryDemoDataStore implements DemoDataStore {
   last: Date | null = null
+  /** The seed version stored with the data; set it to simulate data from an older seed. */
+  storedVersion: number | null = null
   readonly restores: Date[] = []
   failing = false
 
-  async lastResetAt() {
-    return this.failing ? err(new InfrastructureError('down')) : ok(this.last)
+  constructor(readonly seedVersion = 2) {}
+
+  async state() {
+    if (this.failing) return err(new InfrastructureError('down'))
+    const state: DemoState | null = this.last ? { lastResetAt: this.last, seedVersion: this.storedVersion } : null
+    return ok(state)
   }
 
   async markBaseline(at: Date) {
     this.last = at
+    this.storedVersion = this.seedVersion
     return ok(undefined)
   }
 
@@ -21,6 +28,7 @@ export class InMemoryDemoDataStore implements DemoDataStore {
     if (this.failing) return err(new InfrastructureError('down'))
     this.restores.push(at)
     this.last = at
-    return ok({ users: 12, kudos: 30, rewards: 8 })
+    this.storedVersion = this.seedVersion
+    return ok({ users: 12, kudos: 54, rewards: 8 })
   }
 }

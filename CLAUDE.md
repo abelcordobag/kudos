@@ -100,7 +100,7 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 - Domain vocabulary (categories, points limits, reward types, redemption statuses, reactions) lives in `lib/core/<context>/domain`; the schema's CHECK constraints are built from it.
 - Timestamps are UTC epoch milliseconds. Months and days are computed in the company time zone (`APP_TIMEZONE`, default `America/New_York`) with `lib/core/shared/calendar.ts`, never in UTC or server-local time.
 - No balance columns: balances are recomputed from kudos and redemptions.
-- No row is ever deleted. The `kudos/no-hard-deletes` lint block fails on `.delete(` and on `DELETE FROM` in `lib/infra` and `scripts`. The one approved exception is `lib/infra/demo/DrizzleDemoDataStore.ts`: the public demo's reset empties the demo tables and reinserts the seed in one `IMMEDIATE` transaction, never touching `audit_log` or `demo_state`. `npm run db:reset` uses that same restore (it never deletes the file, which a running app keeps locked). The seed alone only inserts into an empty database.
+- No row is ever deleted. The `kudos/no-hard-deletes` lint block fails on `.delete(` and on `DELETE FROM` in `lib/infra` and `scripts`. The one approved exception is `lib/infra/demo/DrizzleDemoDataStore.ts`: the public demo's reset empties the demo tables and reinserts the seed in one `IMMEDIATE` transaction, never touching `audit_log`, `demo_state`, `recaps` or `recap_attempts` (a recap written while an LLM key was set outlives the reset). `npm run db:reset` uses that same restore (it never deletes the file, which a running app keeps locked). The seed alone only inserts into an empty database.
 - Seeded people have fixed ids, so a reset puts back the same users and a session from before it still resolves.
 - Adapter tests run on `inMemoryDatabase()` (`lib/infra/shared/db/testing/`), injected through the adapter's constructor.
 - `container.maintenance` (migrate, seed, recreate) is for the `npm run db:*` scripts only; lint forbids it in `app/`.
@@ -117,7 +117,7 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 ### Startup and the public demo
 
 - `instrumentation.ts` `register()` (Node.js runtime only, never during `next build`) calls `startServer()` in `lib/infra/composition/startup.ts`: migrations, seed when empty, warnings by variable name, and the demo-reset tick (once per process, kept on `globalThis`). `next build` never opens the database.
-- `RunDemoResetIfDue` (`lib/core/demo`) restores the seed every `DEMO_RESET_INTERVAL_HOURS`, counted from `demo_state`; unset means never. It has no endpoint or button.
+- `RunDemoResetIfDue` (`lib/core/demo`) restores the seed every `DEMO_RESET_INTERVAL_HOURS`, counted from `demo_state`; unset means never. It also restores at the first tick after boot when `demo_state.seed_version` differs from `DEMO_SEED_VERSION` (`lib/infra/shared/db/demoData.ts`). **Any change to the seed bumps `DEMO_SEED_VERSION`**; the fingerprint test in `seed.test.ts` fails until it does. It has no endpoint or button.
 - `GET /healthz` answers 200 only when the database answers (`CheckHealth`).
 - `DemoBanner` is on `/login` and in the `(app)` layout, always visible.
 

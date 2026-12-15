@@ -23,6 +23,8 @@ export const AuditAction = {
   UpdateReward: 'reward.update',
   DeactivateReward: 'reward.deactivate',
   DeleteReward: 'reward.delete',
+  GenerateRecap: 'recap.generate',
+  RegenerateRecap: 'recap.regenerate',
 } as const
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction]
 

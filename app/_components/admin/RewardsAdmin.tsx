@@ -273,7 +273,10 @@ export function RewardsAdmin({ initialRewards }: { initialRewards: readonly Mana
             <tbody>
               {rewards.map((reward) => (
                 <tr key={reward.id} className="border-t border-line-soft">
-                  <td className="px-[18px] py-[11px] font-semibold">{reward.name}</td>
+                  <td className="px-[18px] py-[11px]">
+                    <span className="block font-semibold">{reward.name}</span>
+                    {reward.label !== null && <span className="block text-xs text-muted">{reward.label}</span>}
+                  </td>
                   <td className="px-[18px] py-[11px] text-ink-soft">{typeLabel(reward.type)}</td>
                   <td className="pixel px-[18px] py-[11px] text-right text-xp">{reward.cost}</td>
                   <td className="px-[18px] py-[11px] text-right text-ink-soft tabular-nums">{stockLabel(reward.stock)}</td>

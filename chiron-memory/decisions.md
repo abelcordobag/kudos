@@ -180,3 +180,42 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 - **Why:** The profile shows only the caller's own data; accepting a person id would let anyone read someone else's history and would need a new policy rule.
 - **Where:** `lib/core/kudos/use-cases/ListKudos.ts`, `app/_server/kudos.ts`, `lib/infra/kudos/DrizzleKudoRepository.ts`
 - **Learned:** To scope a read to "me", add a side or a flag to the input and fill the id in the use-case; the repository query may take the id, the action may not.
+
+## The recap's numbers come from the core; the LLM only writes prose
+
+- **What:** `computeStats` (lib/core/recap/domain) computes tiles, weeks (days 1–7, 8–14, … in the company zone), points per category, top categories and who helped the most different people from the active kudos on every view. The writer gets them as data and returns highlights and quote texts; `chooseQuotes` keeps only exact stored messages and fills up to 3 with the most reacted ones.
+- **Why:** The work order forbids the model from computing numbers, and quotes must match stored kudos word for word.
+- **Where:** `lib/core/recap/domain/recap.ts`, `prompt.ts`
+- **Learned:** Validate model output against your own data in the core; never trust a quote or a figure from the model.
+
+## Recap spend guard: claim a writer slot before calling
+
+- **What:** `RecapRepository.claimWriterSlot(month, at, blockedAfter)` checks and records the month's last writer call in one IMMEDIATE transaction before the call; the core computes `blockedAfter = now − 10 min` from the Clock. A failed call counts. First generation on view (members too) and Regenerate (admins) share it.
+- **Why:** On the public demo anyone can be admin; at most one LLM call per month every 10 minutes, even with concurrent clicks or a failing provider.
+- **Where:** `lib/core/recap/use-cases/writeSummary.ts`, `lib/infra/recap/DrizzleRecapRepository.ts`
+- **Learned:** A cooldown that records only successes lets a broken provider be hammered.
+
+## Recaps outlive the demo reset
+
+- **What:** `recaps` (no foreign key to users since migration 0004) and `recap_attempts` are not in the demo reset's table list. Stats and charts stay live; only the written summary is kept.
+- **Why:** The public demo runs without an LLM key: the key is set once to write the month's summary and removed.
+- **Where:** `lib/infra/demo/DrizzleDemoDataStore.ts`, `lib/infra/shared/db/schema.ts`
+
+## LLM_PROVIDER=fake selects a local template writer
+
+- **What:** `TemplateRecapWriter` writes sentences from the prompt's statistics with no network. `EnvRecapWriterSettings` is the only reader of `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`; `makeContainer()` picks Vercel AI + Anthropic, the template writer, or `UnconfiguredRecapWriter`.
+- **Why:** The recap must be verifiable end to end without a key and without real LLM calls.
+- **Where:** `lib/infra/recap/`, `lib/infra/composition/container.ts`
+
+## The demo seed spans two months to reach the dearer rewards
+
+- **What:** `demoData.ts` holds a fixed kudo list: 24 kudos last month and 30 this month. Amara ends with 505 XP, Sofia and Mia with 305, everyone else with 60 or less. Every sender stays within 100 a month, keeps at least 40 to give this month, and no pair repeats within a month.
+- **Why:** 12 people × 100 points allow at most 1200 points in one month. Reaching 500 + 300 + 300 in a single month would leave nobody points to give. XP never expires, so last month's kudos count.
+- **Where:** `lib/infra/shared/db/demoData.ts`, `lib/infra/shared/db/seed.test.ts`
+
+## A changed seed is restored at boot, keyed by DEMO_SEED_VERSION
+
+- **What:** `demo_state.seed_version` stores the seed version the data was built from. `RunDemoResetIfDue` restores at once when it differs from the store's `seedVersion`; otherwise it waits for the interval. The baseline and every restore record the current version. Data stored before versions existed (null) counts as different. A fingerprint test in `seed.test.ts` fails when the seed changes without a bump.
+- **Why:** A deploy that changes the seed must show it on Railway right after boot, not up to 6 hours later. Only demo data is at stake.
+- **Where:** `lib/core/demo/use-cases/RunDemoResetIfDue.ts`, `lib/infra/demo/DrizzleDemoDataStore.ts`, `lib/infra/shared/db/demoData.ts`, migration 0005
+- **Learned:** With the reset disabled (`DEMO_RESET_INTERVAL_HOURS` unset, e.g. local dev), a version change does nothing; run `npm run db:reset`.

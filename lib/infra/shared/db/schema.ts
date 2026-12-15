@@ -169,13 +169,24 @@ export const appSettings = sqliteTable(
   ],
 )
 
-/** Cached AI recap, one per month ("YYYY-MM" in the company time zone). Regenerating overwrites it. */
+/**
+ * Cached AI recap, one per month ("YYYY-MM" in the company time zone).
+ * Regenerating overwrites it. `summary` is JSON (highlights and quotes). Kept
+ * across the demo reset, so it has no foreign key: the summary was written
+ * once with an LLM key that may no longer be set.
+ */
 export const recaps = sqliteTable('recaps', {
   id: text('id').primaryKey(),
   month: text('month').notNull().unique(),
   summary: text('summary').notNull(),
   generatedAt: timestampMs('generated_at').notNull(),
-  generatedBy: text('generated_by').references(() => users.id),
+  generatedBy: text('generated_by'),
+})
+
+/** Last call to the recap writer per month: the 10-minute cooldown. Kept across the demo reset. */
+export const recapAttempts = sqliteTable('recap_attempts', {
+  month: text('month').primaryKey(),
+  attemptedAt: timestampMs('attempted_at').notNull(),
 })
 
 /**
@@ -204,8 +215,10 @@ export const demoState = sqliteTable(
   {
     id: integer('id').primaryKey(),
     lastResetAt: timestampMs('last_reset_at').notNull(),
+    /** DEMO_SEED_VERSION of the seed the demo data was built from; null for data stored before versions existed. */
+    seedVersion: integer('seed_version'),
   },
   (t) => [check('demo_state_single_row_ck', sql`${t.id} = 1`)],
 )
 
-export const schema = { users, kudos, reactions, rewards, redemptions, appSettings, recaps, auditLog, demoState }
+export const schema = { users, kudos, reactions, rewards, redemptions, appSettings, recaps, recapAttempts, auditLog, demoState }
