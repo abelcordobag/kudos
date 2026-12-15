@@ -9,6 +9,8 @@ export type KudosDatabase = BetterSQLite3Database<typeof schema>
 
 export interface SqliteConnection {
   readonly db: KudosDatabase
+  /** The raw driver handle, for pragmas and tests that need SQL below Drizzle. */
+  readonly sqlite: Database.Database
   close(): void
 }
 
@@ -32,7 +34,7 @@ export const openSqlite = (path: string): SqliteConnection => {
   const sqlite = new Database(path)
   sqlite.pragma('foreign_keys = ON')
   if (path !== IN_MEMORY) sqlite.pragma('journal_mode = WAL')
-  return { db: drizzle(sqlite, { schema }), close: () => sqlite.close() }
+  return { db: drizzle(sqlite, { schema }), sqlite, close: () => sqlite.close() }
 }
 
 /** Applies the generated migrations in MIGRATIONS_FOLDER. */

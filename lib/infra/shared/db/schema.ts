@@ -14,7 +14,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm'
 import { check, index, integer, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
-import { DEFAULT_MONTHLY_ALLOWANCE } from '../../../core/allowance/domain/allowance'
+import { DEFAULT_MONTHLY_ALLOWANCE, MONTHLY_ALLOWANCE_MAX, MONTHLY_ALLOWANCE_MIN } from '../../../core/allowance/domain/allowance'
 import { KUDO_CATEGORIES, KUDO_MESSAGE_MAX_LENGTH, KUDO_POINTS_MAX, KUDO_POINTS_MIN, REACTIONS } from '../../../core/kudos/domain/kudo'
 import { REDEMPTION_STATUSES } from '../../../core/redemption/domain/redemption'
 import { REWARD_TYPES } from '../../../core/rewards/domain/reward'
@@ -161,7 +161,10 @@ export const appSettings = sqliteTable(
   },
   (t) => [
     check('app_settings_single_row_ck', sql`${t.id} = 1`),
-    check('app_settings_allowance_ck', sql`${t.monthlyAllowance} > 0`),
+    check(
+      'app_settings_allowance_ck',
+      sql`${t.monthlyAllowance} between ${sql.raw(String(MONTHLY_ALLOWANCE_MIN))} and ${sql.raw(String(MONTHLY_ALLOWANCE_MAX))}`,
+    ),
   ],
 )
 

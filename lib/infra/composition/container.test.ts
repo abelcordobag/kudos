@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { testUserId } from '@/lib/core/shared/testing/identity'
 import { EnvAppConfig } from '../shared/EnvAppConfig'
 import { SystemClock } from '../shared/SystemClock'
 import { makeContainer } from './container'
@@ -43,5 +44,21 @@ describe('makeContainer', () => {
     const result = makeContainer().maintenance.seedDemoData()
 
     expect(result.ok === false && result.error._tag).toBe('Infrastructure')
+  })
+
+  it('answers Unauthorized from every use-case that needs a caller until the demo login replaces the placeholder', async () => {
+    vi.stubEnv('DATABASE_PATH', ':memory:')
+    const container = makeContainer()
+    container.maintenance.migrate()
+
+    const results = await Promise.all([
+      container.giveKudo.execute({ receiverId: testUserId('u-anyone'), points: 10, message: 'hi', category: 'great_teamwork' }),
+      container.listKudos.execute(),
+      container.getRemainingAllowance.execute(),
+      container.getMonthlyAllowance.execute(),
+      container.setMonthlyAllowance.execute({ monthlyAllowance: 120 }),
+    ])
+
+    expect(results.map((r) => (r.ok ? 'ok' : r.error._tag))).toEqual(['Unauthorized', 'Unauthorized', 'Unauthorized', 'Unauthorized', 'Unauthorized'])
   })
 })

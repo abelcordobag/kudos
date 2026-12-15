@@ -85,6 +85,9 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 - Kernel: `lib/core/shared/{result,errors,ids,identity,clock}.ts`
 - Use-case shape and its test with fakes: `lib/core/shared/use-case.test.ts`
 - Use-case (real): `lib/core/user/use-cases/ListActiveUsers.ts` and its test with a fake `UserRepository`
+- Use-case with a rule that must be atomic: `lib/core/kudos/use-cases/GiveKudo.ts`. The use-case computes the limits (windows from `Clock` + `APP_TIMEZONE`, allowance, daily cap), and `DrizzleKudoRepository.insertWithinLimits` checks and inserts in one synchronous `IMMEDIATE` transaction and reports which limit was crossed; the use-case maps that to the domain error. Rules enforced inside an adapter are also tested end to end against the Drizzle adapter (`lib/infra/kudos/giveKudo.integration.test.ts`).
+- Policy adapter: `lib/infra/kudos/RoleKudoPolicy.ts` (a table of action → listed roles; anything else is denied) and its branch-by-branch test
+- Server action: `app/actions/kudos.ts` (`'use server'`, one line per action) calling a handler in `app/_server/kudos.ts` (zod `strictObject` → brand ids → `execute` → `ActionResult` mapped by `_tag`). Handlers take the use-case as a parameter, so tests call them with real use-cases and fake ports.
 - Port: `lib/core/user/ports/UserRepository.ts`
 - Adapter: `lib/infra/user/DrizzleUserRepository.ts` (and its test on an in-memory SQLite database); `lib/infra/shared/SystemClock.ts`
 - Composition: `lib/infra/composition/container.ts`
@@ -98,6 +101,11 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 - No row is ever deleted. The `kudos/no-hard-deletes` lint block fails on `.delete(` and on `DELETE FROM` in `lib/infra` and `scripts`. `npm run db:reset` deletes the SQLite file and recreates it; the seed only inserts into an empty database.
 - Adapter tests run on `inMemoryDatabase()` (`lib/infra/shared/db/testing/`), injected through the adapter's constructor.
 - `container.maintenance` (migrate, seed, recreate) is for the `npm run db:*` scripts only; lint forbids it in `app/`.
+- better-sqlite3 transactions are synchronous: no `async`/`await` inside a `db.transaction` callback. Transactions that check and then write use `{ behavior: 'immediate' }`.
+
+### Identity until the demo login
+
+`makeContainer()` wires `UnauthenticatedIdentityProvider`, which always returns `Unauthorized`. The "Demo login and app shell" work order replaces it there. Never replace it with a fixed test user.
 
 ## Quality and security
 

@@ -43,6 +43,20 @@ The schema is in `lib/infra/shared/db/schema.ts`. Migrations are generated from 
 
 Balances are never stored: received, reserved and spent points are computed from kudos and redemptions.
 
+## Server actions
+
+The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }` or `{ ok: false, error: { tag, message, field? } }`, where `tag` is the domain error (`Validation`, `Unauthorized`, `NotFound`, `SelfKudo`, `DailyLimitReached`, `AllowanceExceeded`, `Infrastructure`).
+
+| Action | What it does |
+| --- | --- |
+| `giveKudo({ receiverId, points, message, category })` | Gives a kudo from the signed-in person |
+| `listKudos({ category?, limit?, cursor? })` | Kudos newest first, 20 per page by default (max 50) |
+| `toggleReaction({ kudoId, reaction })` | Adds or removes 👏 (`clap`), ❤️ (`heart`) or 🚀 (`rocket`) |
+| `getRemainingAllowance()` | Allowance, given and remaining this month, and when it resets |
+| `getMonthlyAllowance()` / `setMonthlyAllowance({ monthlyAllowance })` | Read the setting; change it (admin only, 0–1000) |
+
+Until the demo login exists, nobody is signed in and every action answers `Unauthorized`.
+
 ## Architecture
 
 Hexagonal (Ports & Adapters), enforced by lint. The full contract is in [CLAUDE.md](CLAUDE.md).
