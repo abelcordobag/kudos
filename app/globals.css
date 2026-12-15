@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+
+/*
+ * Dark mode: `dark:` utilities follow the operating system by default, and an
+ * explicit `data-theme="light" | "dark"` on <html> overrides it (for a future
+ * theme toggle).
+ */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme='light'], [data-theme='light'] *)) {
+      @slot;
+    }
+  }
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
