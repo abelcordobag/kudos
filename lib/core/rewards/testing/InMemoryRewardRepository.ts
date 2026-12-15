@@ -53,9 +53,9 @@ export class InMemoryRewardRepository implements RewardRepository {
     return ok(this.live())
   }
 
-  async create(fields: RewardFields, at: Date): Promise<Result<Reward, InfrastructureError>> {
+  async create(fields: RewardFields, label: string | null, at: Date): Promise<Result<Reward, InfrastructureError>> {
     if (this.failWith) return err(this.failWith)
-    const reward: Reward = { ...fields, id: testRewardId(`r-new-${++this.sequence}`), label: null }
+    const reward: Reward = { ...fields, id: testRewardId(`r-new-${++this.sequence}`), label }
     this.stored.set(reward.id, { reward, deletedAt: null, updatedAt: at })
     return ok(reward)
   }

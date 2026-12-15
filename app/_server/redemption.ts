@@ -55,8 +55,16 @@ export async function handleListMyRedemptions(useCase: Runs<ListMyRedemptions>):
   return list(await useCase.execute())
 }
 
-export async function handleListPendingRedemptions(useCase: Runs<ListPendingRedemptions>): Promise<ActionResult<readonly RedemptionDto[]>> {
-  return list(await useCase.execute())
+export interface PendingRedemptionDto extends RedemptionDto {
+  /** What the requester can still redeem besides this request. */
+  readonly requesterAvailable: number
+}
+
+export async function handleListPendingRedemptions(useCase: Runs<ListPendingRedemptions>): Promise<ActionResult<readonly PendingRedemptionDto[]>> {
+  const result = await useCase.execute()
+  return result.ok
+    ? success(result.value.map(({ request, requesterAvailable }) => ({ ...toDto(request), requesterAvailable })))
+    : failure(result.error)
 }
 
 const decideSchema = z.strictObject({ redemptionId: z.string(), note: z.string().nullable().optional() })

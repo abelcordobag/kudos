@@ -44,12 +44,12 @@ describe('reward management', () => {
   }
 
   describe('CreateReward', () => {
-    it('stores exactly the whitelisted fields, with no label, and audits the new id', async () => {
+    it('stores exactly the whitelisted fields with the example label, never the caller\'s, and audits the new id', async () => {
       const sneaky = { ...fields, id: 'r-mine', label: 'Guaranteed!', deletedAt: null } as RewardFieldsInput
 
       const result = await make().create.execute(sneaky)
 
-      expect(result.ok && result.value).toEqual({ ...fields, id: 'r-new-1', label: null })
+      expect(result.ok && result.value).toEqual({ ...fields, id: 'r-new-1', label: 'Example – values set by the company' })
       expect(rewards.stored.get('r-new-1')?.updatedAt).toEqual(at)
       expect(audit.entries).toEqual([{ actorId: boss.id, action: 'reward.create', targetId: 'r-new-1', outcome: 'ok', at }])
     })

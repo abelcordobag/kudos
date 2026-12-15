@@ -39,7 +39,7 @@ describe('reward actions', () => {
   it('creates a reward from the six editable fields and ignores any other field', async () => {
     const result = await handleCreateReward(as().create, { ...input, id: 'r-chosen', label: 'Guaranteed!', deletedAt: null, role: 'admin' })
 
-    expect(result).toEqual({ ok: true, data: { ...input, id: 'r-new-1', label: null } })
+    expect(result).toEqual({ ok: true, data: { ...input, id: 'r-new-1', label: 'Example – values set by the company' } })
   })
 
   it('defaults an omitted description, stock and active flag', async () => {

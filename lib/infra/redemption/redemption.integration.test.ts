@@ -80,7 +80,7 @@ const wire = (db: KudosDatabase) => {
     decide: (decision: RedemptionDecision, caller: Caller) => new DecideRedemption(decision, signedInAs(caller), redemptionPolicy, repository, clock, audit),
     points: (caller: Caller) => new GetMyPoints(signedInAs(caller), redemptionPolicy, new DrizzlePointsLedger(db)),
     mine: (caller: Caller) => new ListMyRedemptions(signedInAs(caller), redemptionPolicy, repository),
-    pending: (caller: Caller) => new ListPendingRedemptions(signedInAs(caller), redemptionPolicy, repository),
+    pending: (caller: Caller) => new ListPendingRedemptions(signedInAs(caller), redemptionPolicy, repository, new DrizzlePointsLedger(db)),
     create: (caller: Caller) => new CreateReward(signedInAs(caller), rewardPolicy, rewardRepository, clock, audit),
     update: (caller: Caller) => new UpdateReward(signedInAs(caller), rewardPolicy, rewardRepository, clock, audit),
     deactivate: (caller: Caller) => new DeactivateReward(signedInAs(caller), rewardPolicy, rewardRepository, clock, audit),
@@ -209,10 +209,13 @@ describe('redemption rules against the Drizzle adapters', () => {
       [3, 'pending'],
       [1, 'approved'],
     ])
-    expect(pending.ok && pending.value.map((r) => [r.requester.id, r.requestedAt.getUTCMinutes()])).toEqual([
+    expect(pending.ok && pending.value.map(({ request }) => [request.requester.id, request.requestedAt.getUTCMinutes()])).toEqual([
       [leo.id, 2],
       [ana.id, 3],
     ])
+    // Each requester's figure is the same available balance the person sees.
+    const seen = await Promise.all([wire(db).points(leo).execute(), wire(db).points(ana).execute()])
+    expect(pending.ok && pending.value.map((p) => p.requesterAvailable)).toEqual(seen.map((r) => r.ok && r.value.available))
   })
 
   it('returns Infrastructure instead of throwing when the database fails, for every method', async () => {
@@ -297,7 +300,7 @@ describe('redemption rules against the Drizzle adapters', () => {
       name: 'Team hoodie',
       cost: 250,
       stock: 5,
-      label: null,
+      label: 'Example – values set by the company',
       active: false,
       deletedAt: null,
     })

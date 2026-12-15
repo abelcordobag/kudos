@@ -14,7 +14,8 @@ export interface RewardRepository {
   /** Every reward that is not deleted, active or not, cheapest first. */
   listAll(): Promise<Result<readonly Reward[], InfrastructureError>>
   /** Stores a new reward with exactly these fields (no label). */
-  create(fields: RewardFields, at: Date): Promise<Result<Reward, InfrastructureError>>
+  /** Stores the fields with the given catalog label (see EXAMPLE_REWARD_LABEL). */
+  create(fields: RewardFields, label: string | null, at: Date): Promise<Result<Reward, InfrastructureError>>
   /** Replaces the editable fields; the label and the creation time are kept. */
   update(id: RewardId, fields: RewardFields, at: Date): Promise<Result<Reward, NotFoundError | InfrastructureError>>
   setActive(id: RewardId, active: boolean, at: Date): Promise<Result<Reward, NotFoundError | InfrastructureError>>

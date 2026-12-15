@@ -52,6 +52,8 @@ Balances are never stored: received, reserved and spent points are computed from
 
 There is no real authentication in the MVP. `/login` is the welcome page: the rules, the latest kudo, the reward catalog (marked as examples), this month's top receivers and, last, Player select with every active person (the HR admin is tagged). Choosing a card and pressing Start signs you in as that person; everything on the page before that is public data read through use-cases. Every other page sends you to `/login` without a session. The Admin link is shown only to admins, and `/admin` answers "Not authorized" to anyone else. Log out from the header.
 
+Screens: the Wall (`/`), the reward shop (`/rewards`), My profile (`/profile`, for now your XP and your requests with their status and HR's note) and Admin (`/admin`: approve or reject pending requests with an optional note, manage the catalog, set the monthly allowance).
+
 The session is an httpOnly, `SameSite=Lax` cookie holding only the user id and an expiry 7 days ahead, signed with `SESSION_SECRET`. The role is read from the database on every request, so a deleted user or a changed role takes effect at once. A tampered, expired or unknown cookie counts as signed out. Company SSO can replace it later by swapping one adapter in `makeContainer()`.
 
 ## The Wall
@@ -75,10 +77,10 @@ The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }`
 | `listRewardCatalog()` | Active rewards, cheapest first; public |
 | `requestRedemption({ rewardId })` | Reserves the reward's cost (and one unit of a stocked reward); `InsufficientBalance`, `Conflict` (inactive or out of stock) or `NotFound` otherwise |
 | `listMyRedemptions()` | Your requests, newest first |
-| `listPendingRedemptions()` | Everyone's pending requests, oldest first (admin only) |
+| `listPendingRedemptions()` | Everyone's pending requests, oldest first, each with what its requester can still redeem (admin only) |
 | `approveRedemption({ redemptionId, note? })` / `rejectRedemption({ redemptionId, note? })` | Decide a pending request (admin only); a decided request is a `Conflict` |
 | `listAllRewards()` | Every reward that is not deleted, active or not (admin only) |
-| `createReward({ name, description?, cost, type, stock?, active? })` / `updateReward({ rewardId, … })` | Admin only; other fields are ignored |
+| `createReward({ name, description?, cost, type, stock?, active? })` / `updateReward({ rewardId, … })` | Admin only; other fields are ignored. New rewards get the label "Example – values set by the company" |
 | `deactivateReward({ rewardId })` / `deleteReward({ rewardId })` | Admin only; delete is a soft delete and existing requests still load |
 
 Without a valid session every action except `listTopReceivers` and `listRewardCatalog` answers `Unauthorized`.
