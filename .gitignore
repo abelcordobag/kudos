@@ -2,6 +2,10 @@ node_modules/
 .next/
 out/
 coverage/
+
+# mutation testing output
+reports/
+.stryker-tmp/
 next-env.d.ts
 *.tsbuildinfo
 

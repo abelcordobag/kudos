@@ -16,6 +16,13 @@ export const AuditAction = {
   LogIn: 'session.login',
   LogOut: 'session.logout',
   DemoReset: 'demo.reset',
+  RequestRedemption: 'redemption.request',
+  ApproveRedemption: 'redemption.approve',
+  RejectRedemption: 'redemption.reject',
+  CreateReward: 'reward.create',
+  UpdateReward: 'reward.update',
+  DeactivateReward: 'reward.deactivate',
+  DeleteReward: 'reward.delete',
 } as const
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction]
 
@@ -23,7 +30,7 @@ export interface AuditEntry {
   /** Null when nobody is identified (anonymous attempt, logout without a session, system job). */
   readonly actorId: UserId | null
   readonly action: AuditAction
-  /** The id the action was about (kudo, receiver, user); null when there is none. */
+  /** The id the action was about (kudo, receiver, user, reward, redemption); null when there is none. */
   readonly targetId: string | null
   /** 'ok', or the _tag of the error the use-case returned. */
   readonly outcome: string

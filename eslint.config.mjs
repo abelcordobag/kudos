@@ -178,5 +178,5 @@ export default defineConfig([
   compositionRootOnly,
   appRestrictedSyntax,
   noHardDeletes,
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'coverage/**', 'next-env.d.ts', '.claude/**', '.chiron/**']),
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'coverage/**', 'reports/**', '.stryker-tmp/**', 'next-env.d.ts', '.claude/**', '.chiron/**']),
 ])

@@ -66,7 +66,7 @@ describe('GetMyPoints', () => {
 
     const result = await new GetMyPoints(signedInAs(member()), denyAll, ledger).execute()
 
-    expect(result.ok ? null : result.error._tag).toBe('Unauthorized')
+    expect(result.ok ? null : [result.error._tag, result.error.message]).toEqual(['Unauthorized', 'Not allowed to see points'])
     expect(ledger.asked).toEqual([])
   })
 
