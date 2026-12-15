@@ -76,11 +76,35 @@ export const startOfNextMonth = (instant: Date, timeZone: string): Date => {
   return month === 12 ? instantOfWallTime(timeZone, year + 1, 1, 1) : instantOfWallTime(timeZone, year, month + 1, 1)
 }
 
+/** A half-open interval of instants: from ≤ t < to. */
+export interface Interval {
+  readonly from: Date
+  readonly to: Date
+}
+
 /** First instant of the day that contains `instant`, in `timeZone`. */
 export const startOfDay = (instant: Date, timeZone: string): Date => {
   const { year, month, day } = zonedParts(instant, timeZone)
   return instantOfWallTime(timeZone, year, month, day)
 }
+
+/** First instant of the next day, in `timeZone` (a day can be 23 or 25 hours long). */
+export const startOfNextDay = (instant: Date, timeZone: string): Date => {
+  const { year, month, day } = zonedParts(instant, timeZone)
+  return instantOfWallTime(timeZone, year, month, day + 1)
+}
+
+/** The local month that contains `instant`. */
+export const monthOf = (instant: Date, timeZone: string): Interval => ({
+  from: startOfMonth(instant, timeZone),
+  to: startOfNextMonth(instant, timeZone),
+})
+
+/** The local day that contains `instant`. */
+export const dayOf = (instant: Date, timeZone: string): Interval => ({
+  from: startOfDay(instant, timeZone),
+  to: startOfNextDay(instant, timeZone),
+})
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 
