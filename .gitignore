@@ -1,0 +1,25 @@
+node_modules/
+.next/
+out/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+
+# secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
+
+# local SQLite databases
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+
+# local agent tooling state
+.chiron/
+.claude/settings.local.json
+
+.DS_Store
+npm-debug.log*

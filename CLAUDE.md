@@ -1,0 +1,105 @@
+<!-- chiron-memory:start -->
+# Project memory (chiron-memory)
+
+This project uses chiron-memory: `chiron-memory/` holds atomic knowledge items
+(decisions, conventions, gotchas) that future sessions retrieve. The
+`chiron-memory` skill defines the format.
+
+- **Before working**: search the project memory — it may already have the
+  answer. Use the memory MCP tools when available (`memory_search`,
+  `memory_canonical`), else `chiron-memory search "<topic>"`. Always do
+  this, even when the task seems obvious.
+- **When you learn something** (a decision with its why, a gotcha, a
+  convention): record it in its type's file under `chiron-memory/` right then,
+  in the What · Why · Where · Learned format. Don't leave it for the end.
+- **Before finishing**: if you touched behavior/architecture and recorded
+  nothing, record what you learned. Validate with `chiron-memory check`
+  when that CLI is installed.
+- Never use `chiron-memory/` as a journal or changelog — durable, reusable
+  knowledge only.
+<!-- chiron-memory:end -->
+
+# Kudos
+
+Internal web app where teammates recognize each other with kudos and points, and redeem the points they receive for rewards. Product rules live in the product brief (`kudos-brief`).
+
+## Technology stack
+
+- Next.js (App Router) + TypeScript (strict) + Tailwind CSS 4. UI in English, light and dark mode.
+- SQLite through Drizzle ORM (`better-sqlite3` driver). Moving to Postgres must only require new adapters and a connection change, so nothing outside `lib/infra` may know which database is used.
+- Vitest for unit tests. ESLint (flat config) for lint and for the architecture boundary.
+- npm. Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+
+## Architecture (non-negotiable)
+
+**Style: Hexagonal Architecture (Ports & Adapters).** Every feature, fix, refactor and test respects this contract. It is enforced mechanically: the `kudos/core-boundary` block in `eslint.config.mjs` fails `npm run lint` when a file under `lib/core/**` imports `next`, React, Drizzle, a SQLite driver, an AI SDK, a Node built-in (`fs`, `crypto`, …) or `lib/infra/**`, or when it touches `process.env`, `fetch`, `Date.now()`, `new Date()` or `Math.random()`. If a change does not fit, the design is wrong, not the architecture. Never disable the rule with an `eslint-disable` comment.
+
+### Layer map
+
+```
+Entry adapters      app/** (pages, server actions, route handlers)    parse → brand ids → makeContainer() → execute → map _tag
+Composition root    lib/infra/composition/container.ts                the ONLY place adapters are instantiated
+Application core    lib/core/<context>/{domain,ports,use-cases}       pure TypeScript
+                    lib/core/shared                                   kernel: Result, errors, ids, identity, clock
+Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement a port owned by the core
+```
+
+### Bounded contexts
+
+`kudos`, `allowance`, `rewards`, `redemption`, `recap`, `user`. Each lives under both `lib/core/<context>/` and `lib/infra/<context>/`. Adapters for ports of the shared kernel live in `lib/infra/shared/`. A new context mirrors this layout; no other layers (`services/`, `repositories/`, `helpers/`).
+
+### Hard rules
+
+1. **`lib/core/**` is pure.** No framework, ORM, database driver, AI SDK, HTTP, filesystem, Node `crypto`, environment variables or `lib/infra` imports. An external capability is a port.
+2. **Ports are owned by the core**, in `lib/core/<context>/ports/`. Adapters depend on ports, never the reverse.
+3. **Adapters live in `lib/infra/<context>/` and are named `<Provider><PortName>.ts`** (`DrizzleKudoRepository`, `RoleRedemptionPolicy`, `VercelAIRecapWriter`, `SystemClock`). The filename states the provider and the port it implements.
+4. **Use-cases return `Result<T, E>`** (`lib/core/shared/result.ts`) and never throw for an expected failure. Errors extend `DomainError` (`lib/core/shared/errors.ts`) and expose a `_tag`: `Unauthorized`, `NotFound`, `Conflict`, `Validation`, `Infrastructure`, or a context-specific one. `Result` and `DomainError` are the only error contract a use-case may use. Throwing is for programmer-error invariants only. A provider 4xx is `NotFound` / `Conflict` / `Validation`, not `Infrastructure`.
+5. **`makeContainer()` in `lib/infra/composition/container.ts` is the only composition site.** No adapter is constructed, and no database or SDK client is obtained, anywhere else.
+6. **Authorization is always two ports, and they are the only authorization mechanism:** `IdentityProvider` (`lib/core/shared/identity.ts`: who is calling) and a per-context `Policy` (`lib/core/<context>/ports/<Context>Policy.ts`: what they may do), implemented by an adapter such as `RoleRedemptionPolicy`. Use-cases ask the policy; they never inspect a role. Role literals exist only in the `Role` object of `lib/core/shared/identity.ts`. Policies grant by listing roles, never by negation. SQLite has no row-level security, so policies are the only authorization layer and every branch of every policy is unit-tested.
+7. **Branded ids** (`UserId`, `KudoId`, `RewardId`, `RedemptionId`, `RecapId` in `lib/core/shared/ids.ts`) can only be built through their constructors, and are created only in entry adapters, once, from raw input. A use-case receives them already branded and never constructs one. A driven adapter may brand values it reads back from storage.
+8. **Entry adapters are thin.** They only parse input (with a schema), brand ids, call `makeContainer()`, `execute` the use-case and map `result.error._tag` to UI or HTTP. No business logic and no database calls.
+9. **Time is a port.** `Date.now()` and `new Date()` are forbidden inside `lib/core`; use the `Clock` port (`lib/core/shared/clock.ts`). Month boundaries, allowance expiry and the daily limit are computed from it. Randomness, id generation and configuration are ports too.
+10. **Tests mock ports, not modules.** Unit tests use hand-written fakes of port interfaces (for example `lib/core/shared/testing/FixedClock.ts`). No `vi.mock` of modules, no database client or SDK mocked to test a use-case.
+11. **Read-side adapters may aggregate** several queries into one DTO; **write-side adapters do one coherent, transactional operation.**
+
+### Playbook for any change
+
+1. Identify the bounded context.
+2. Model the change in `domain/`.
+3. Express the external need as a port in `ports/`.
+4. Write the use-case and its unit test, with a fake for every port.
+5. Implement the adapter in `lib/infra/<context>/`; translate provider errors into domain errors.
+6. Wire it in `makeContainer()`.
+7. Add the thin entry adapter.
+8. Run `npm run lint`, `npm run typecheck` and `npm test`.
+
+### Where a bug gets fixed
+
+- Wrong rule → `lib/core/<context>/domain` or `use-cases`, with a test that fails without the fix.
+- Wrong query or row shape → the adapter. Port and use-case untouched.
+- Wrong status code or form state → the entry adapter (usually a missing `_tag` case).
+- "Just call the database from the page" → no. Add a use-case, even a one-line one.
+
+### Reference files (imitate these)
+
+- Kernel: `lib/core/shared/{result,errors,ids,identity,clock}.ts`
+- Use-case shape and its test with fakes: `lib/core/shared/use-case.test.ts`
+- Adapter: `lib/infra/shared/SystemClock.ts`
+- Composition: `lib/infra/composition/container.ts`
+
+## Quality and security
+
+- **Every rule is validated on the server**, inside the use-case. UI validation is for usability only.
+- **Point movements run in a transaction.** Give kudo, reserve, approve and reject each run inside one transaction, so a balance never goes negative and points cannot be double-spent.
+- **Deletes are soft deletes.** Reads filter deleted rows out explicitly.
+- **Point rules and policies require unit tests**, branch by branch: the allowance and its expiry, self-kudos, the daily limit, reserve/approve/reject, and every policy.
+- Inputs are validated with a schema at the entry adapter. Use-cases accept an explicit whitelist of fields; request input is never spread into a write.
+- Deny by default. A capability is granted by listing who has it.
+- No secrets in the repository. `.env.example` lists variable names only and `.env` is git-ignored. Environment variables, including the LLM key, are read only inside an adapter.
+- Nothing secret or personal in logs or in errors shown to users.
+- Kudo messages are untrusted text: escaped on render, and passed to the LLM as delimited data, never as instructions.
+- A bug fix ships with a test that fails without the fix.
+
+## Delivery
+
+One branch per work item, cut from `main`. `npm run lint`, `npm run typecheck` and `npm test` green before a PR (CI runs them on every push and pull request); `npm run build` before merging to `main`. Schema migrations are applied before the code that needs them and stay backward compatible with the code already running.
