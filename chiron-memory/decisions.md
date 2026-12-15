@@ -64,3 +64,24 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 - **Why:** The work order set the range (its author's assumption against typos); 0 has to be possible, and the first schema forbade it.
 - **Where:** `lib/core/allowance/domain/allowance.ts`, `lib/infra/shared/db/schema.ts`, `lib/infra/shared/db/migrations/0001_allowance_range.sql`
 - **Learned:** drizzle-kit rewrites a changed CHECK as a table copy (`__new_app_settings` → rename); it kept the existing row in a manual check on a seeded database.
+
+## Demo session: signed cookie with expiry, role read from the database
+
+- **What:** `DemoIdentityProvider` writes `kudos_session = <base64url user id>.<expiry ms>.<HMAC-SHA256>` (httpOnly, SameSite=Lax, Secure in production, 7 days). The expiry comes from the Clock and is signed, so the server rejects an expired cookie. On every request it verifies the signature and expiry, then reads the user and role with `UserRepository.findById`. Without a `SESSION_SECRET` of 32+ characters it fails closed: nobody is identified, and login answers Infrastructure.
+- **Why:** The project owner's decisions for WO 5 (2026-12-15). `maxAge` is only honored by the browser, so a copied cookie without a signed expiry would be valid forever. The role is not stored in the cookie, so a role change or soft delete takes effect at once. There is no default secret in the repository.
+- **Where:** `lib/infra/user/DemoIdentityProvider.ts`, `lib/core/user/ports/SessionStore.ts`, `lib/infra/composition/container.ts`
+- **Learned:** Compare the signature as text, not as decoded bytes. Base64url decoding accepts several spellings of the last character, so a byte comparison accepts a modified cookie. A test covers it.
+
+## App shell: protection in the layout and each page, not in proxy.ts
+
+- **What:** Protected routes live in the `app/(app)/` group. The layout and every page call `requireSignedIn()`, which runs `GetCurrentUser` once per request through React `cache`; Unauthorized redirects to `/login`. `/admin` also runs `CanAccessAdmin` in its own page and shows "Not authorized" with status 200, without the experimental `forbidden()`.
+- **Why:** The project owner's choice. The proxy would have to open SQLite to validate the user, and server actions go through use-cases that reject on their own. Hiding the Admin link is only convenience.
+- **Where:** `app/(app)/layout.tsx`, `app/_shell/currentUser.ts`, `app/(app)/admin/page.tsx`, `app/_server/session.ts`
+- **Learned:** Layouts do not re-run on client navigation, so a page that needs protection must check on its own.
+
+## Theme in a plain cookie read by the root layout
+
+- **What:** The light/dark choice is a `theme` cookie (not httpOnly, unrelated to the session). The root layout reads it and sets `data-theme` on `<html>`. Without a choice it follows the system.
+- **Why:** The project owner's choice: no flash on reload, unlike localStorage.
+- **Where:** `app/layout.tsx`, `app/_components/ThemeToggle.tsx`, `app/globals.css`
+- **Learned:** The toggle uses `useSyncExternalStore`; the React hooks lint rule rejects `setState` inside `useEffect`. Reading cookies in the root layout makes every route dynamic.
