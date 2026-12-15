@@ -50,6 +50,10 @@ There is no real authentication in the MVP. `/login` lists the active people; ch
 
 The session is an httpOnly, `SameSite=Lax` cookie holding only the user id and an expiry 7 days ahead, signed with `SESSION_SECRET`. The role is read from the database on every request, so a deleted user or a changed role takes effect at once. A tampered, expired or unknown cookie counts as signed out. Company SSO can replace it later by swapping one adapter in `makeContainer()`.
 
+## The Wall
+
+`/` shows kudos newest first, 20 at a time with "Load more". The category chips set `?category=` in the URL; an unknown value shows everything. 👏 ❤️ 🚀 toggle your reaction. "Give kudos" opens a form that shows what you have left to give this month. A sent kudo appears at the top with a short confetti burst, which is skipped when the system asks for reduced motion. The server decides every rule; the form only words its answer.
+
 ## Server actions
 
 The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }` or `{ ok: false, error: { tag, message, field? } }`, where `tag` is the domain error (`Validation`, `Unauthorized`, `NotFound`, `SelfKudo`, `DailyLimitReached`, `AllowanceExceeded`, `Infrastructure`).

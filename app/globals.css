@@ -27,3 +27,27 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 }
+
+/* Give-kudo celebration (app/_components/wall/Confetti.tsx). */
+@keyframes kudos-confetti-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--drift), 105vh, 0) rotate(var(--spin));
+    opacity: 0.8;
+  }
+}
+
+.kudos-confetti {
+  animation-name: kudos-confetti-fall;
+  animation-timing-function: cubic-bezier(0.25, 0.6, 0.45, 1);
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kudos-confetti {
+    display: none;
+  }
+}
