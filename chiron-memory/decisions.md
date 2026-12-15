@@ -85,3 +85,17 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 - **Why:** The project owner's choice: no flash on reload, unlike localStorage.
 - **Where:** `app/layout.tsx`, `app/_components/ThemeToggle.tsx`, `app/globals.css`
 - **Learned:** The toggle uses `useSyncExternalStore`; the React hooks lint rule rejects `setState` inside `useEffect`. Reading cookies in the root layout makes every route dynamic.
+
+## Wall: server-rendered first page, client state changed only by server answers
+
+- **What:** `app/(app)/page.tsx` loads the first page (20), the remaining allowance and the recipients through the handlers, then passes DTOs to the client `Wall`. After giving a kudo, the Wall fetches the first page and the allowance again. A reaction applies the `active` the server returned. Nothing is optimistic. The filter is `?category=`, parsed by `wallCategory()` against the domain list (unknown → All), and the Wall is keyed by category so its state resets.
+- **Why:** The project owner's decisions for WO 6 (2026-12-15). No rule is duplicated in the UI: limits are rejected by the server and the UI words the `_tag`.
+- **Where:** `app/(app)/page.tsx`, `app/_components/wall/`, `app/_server/kudos.ts`
+- **Learned:** `ListKudoRecipients` (kudos context, policy `give`) excludes the caller and soft-deleted users on the server; the picker never filters on its own. Kudo dates are formatted in `APP_TIMEZONE` (from `container.config`) so server and client render the same text, with no hydration mismatch.
+
+## Confetti without a dependency
+
+- **What:** `Confetti.tsx` shows about 40 CSS-animated pieces for 1.8 s per burst. It shows nothing when `prefers-reduced-motion: reduce` is set, checked in JavaScript and in CSS.
+- **Why:** The project owner chose no new dependency.
+- **Where:** `app/_components/wall/Confetti.tsx`, `app/globals.css`
+- **Learned:** Rendering has `data-testid="confetti"`, so a browser test can see that it played.
