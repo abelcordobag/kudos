@@ -27,7 +27,8 @@ export const startDemoResetTick = (tick: Tick, log: Log, holder: TickHolder = gl
     try {
       const result = await tick()
       if (!result.ok) log(`demo reset failed: ${result.error.message}`)
-      else if (result.value.kind === 'reset') log(`demo reset: data restored (${result.value.counts.kudos} kudos)`)
+      else if (result.value.kind === 'reset')
+        log(`demo reset: data restored (${result.value.counts.kudos} kudos)${result.value.reason === 'seedChanged' ? ', the seed changed' : ''}`)
       else if (result.value.kind === 'baseline') log('demo reset: interval starts now')
     } finally {
       running = false

@@ -206,3 +206,16 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 - **What:** `TemplateRecapWriter` writes sentences from the prompt's statistics with no network. `EnvRecapWriterSettings` is the only reader of `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`; `makeContainer()` picks Vercel AI + Anthropic, the template writer, or `UnconfiguredRecapWriter`.
 - **Why:** The recap must be verifiable end to end without a key and without real LLM calls.
 - **Where:** `lib/infra/recap/`, `lib/infra/composition/container.ts`
+
+## The demo seed spans two months to reach the dearer rewards
+
+- **What:** `demoData.ts` holds a fixed kudo list: 24 kudos last month and 30 this month. Amara ends with 505 XP, Sofia and Mia with 305, everyone else with 60 or less. Every sender stays within 100 a month, keeps at least 40 to give this month, and no pair repeats within a month.
+- **Why:** 12 people × 100 points allow at most 1200 points in one month. Reaching 500 + 300 + 300 in a single month would leave nobody points to give. XP never expires, so last month's kudos count.
+- **Where:** `lib/infra/shared/db/demoData.ts`, `lib/infra/shared/db/seed.test.ts`
+
+## A changed seed is restored at boot, keyed by DEMO_SEED_VERSION
+
+- **What:** `demo_state.seed_version` stores the seed version the data was built from. `RunDemoResetIfDue` restores at once when it differs from the store's `seedVersion`; otherwise it waits for the interval. The baseline and every restore record the current version. Data stored before versions existed (null) counts as different. A fingerprint test in `seed.test.ts` fails when the seed changes without a bump.
+- **Why:** A deploy that changes the seed must show it on Railway right after boot, not up to 6 hours later. Only demo data is at stake.
+- **Where:** `lib/core/demo/use-cases/RunDemoResetIfDue.ts`, `lib/infra/demo/DrizzleDemoDataStore.ts`, `lib/infra/shared/db/demoData.ts`, migration 0005
+- **Learned:** With the reset disabled (`DEMO_RESET_INTERVAL_HOURS` unset, e.g. local dev), a version change does nothing; run `npm run db:reset`.

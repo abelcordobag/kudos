@@ -36,10 +36,21 @@ describe('startDemoResetTick', () => {
     const holder = {}
     const logs: string[] = []
 
-    startDemoResetTick(async () => ok({ kind: 'reset' as const, counts: { users: 12, kudos: 30, rewards: 8 } }), (m) => logs.push(m), holder, 1000)
+    startDemoResetTick(async () => ok({ kind: 'reset' as const, reason: 'due' as const, counts: { users: 12, kudos: 30, rewards: 8 } }), (m) => logs.push(m), holder, 1000)
     await vi.advanceTimersByTimeAsync(0)
 
     expect(logs).toEqual(['demo reset: data restored (30 kudos)'])
+    clearInterval((holder as { __kudosDemoResetTick?: ReturnType<typeof setInterval> }).__kudosDemoResetTick)
+  })
+
+  it('says when a reset at boot came from a changed seed', async () => {
+    const holder = {}
+    const logs: string[] = []
+
+    startDemoResetTick(async () => ok({ kind: 'reset' as const, reason: 'seedChanged' as const, counts: { users: 12, kudos: 54, rewards: 8 } }), (m) => logs.push(m), holder, 1000)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(logs).toEqual(['demo reset: data restored (54 kudos), the seed changed'])
     clearInterval((holder as { __kudosDemoResetTick?: ReturnType<typeof setInterval> }).__kudosDemoResetTick)
   })
 })

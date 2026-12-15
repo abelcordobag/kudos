@@ -215,6 +215,8 @@ export const demoState = sqliteTable(
   {
     id: integer('id').primaryKey(),
     lastResetAt: timestampMs('last_reset_at').notNull(),
+    /** DEMO_SEED_VERSION of the seed the demo data was built from; null for data stored before versions existed. */
+    seedVersion: integer('seed_version'),
   },
   (t) => [check('demo_state_single_row_ck', sql`${t.id} = 1`)],
 )

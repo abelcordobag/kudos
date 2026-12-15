@@ -9,13 +9,15 @@ export type DemoResetOutcome =
   | { readonly kind: 'disabled' }
   | { readonly kind: 'baseline'; readonly at: Date }
   | { readonly kind: 'notDue'; readonly nextAt: Date }
-  | { readonly kind: 'reset'; readonly counts: RestoredCounts }
+  | { readonly kind: 'reset'; readonly reason: 'due' | 'seedChanged'; readonly counts: RestoredCounts }
 
 const HOUR_MS = 60 * 60 * 1000
 
 /**
  * Restores the public demo's seed data once the interval has passed since the
- * last reset (kept in storage, so restarts neither advance nor skip it).
+ * last reset (kept in storage, so restarts neither advance nor skip it), or at
+ * once when the stored data was built from another seed version: a deploy that
+ * changes the seed shows it on the first tick after boot, not hours later.
  *
  * A system job: there is no caller and no policy. It is reachable only from
  * the server's startup tick through `container.maintenance`, which app/ cannot
@@ -34,16 +36,17 @@ export class RunDemoResetIfDue {
     if (hours === null) return ok({ kind: 'disabled' })
 
     const now = this.clock.now()
-    const last = await this.store.lastResetAt()
-    if (!last.ok) return last
+    const state = await this.store.state()
+    if (!state.ok) return state
 
-    if (last.value === null) {
+    if (state.value === null) {
       const marked = await this.store.markBaseline(now)
       return marked.ok ? ok({ kind: 'baseline', at: now }) : marked
     }
 
-    const nextAt = new Date(last.value.getTime() + hours * HOUR_MS)
-    if (now.getTime() < nextAt.getTime()) return ok({ kind: 'notDue', nextAt })
+    const seedChanged = state.value.seedVersion !== this.store.seedVersion
+    const nextAt = new Date(state.value.lastResetAt.getTime() + hours * HOUR_MS)
+    if (!seedChanged && now.getTime() < nextAt.getTime()) return ok({ kind: 'notDue', nextAt })
 
     const restored = await this.store.restoreSeed(now)
     await this.audit.record({
@@ -53,6 +56,6 @@ export class RunDemoResetIfDue {
       outcome: restored.ok ? 'ok' : restored.error._tag,
       at: now,
     })
-    return restored.ok ? ok({ kind: 'reset', counts: restored.value }) : restored
+    return restored.ok ? ok({ kind: 'reset', reason: seedChanged ? 'seedChanged' : 'due', counts: restored.value }) : restored
   }
 }
