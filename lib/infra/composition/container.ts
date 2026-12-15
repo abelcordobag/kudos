@@ -9,16 +9,19 @@ import type { AppConfig } from '@/lib/core/shared/config'
 import type { Clock } from '@/lib/core/shared/clock'
 import { ConflictError, InfrastructureError } from '@/lib/core/shared/errors'
 import { err, ok, type Result } from '@/lib/core/shared/result'
-import type { IdentityProvider } from '@/lib/core/shared/identity'
+import { CanAccessAdmin } from '@/lib/core/user/use-cases/CanAccessAdmin'
+import { GetCurrentUser } from '@/lib/core/user/use-cases/GetCurrentUser'
 import { ListActiveUsers } from '@/lib/core/user/use-cases/ListActiveUsers'
+import { LogIn } from '@/lib/core/user/use-cases/LogIn'
+import { LogOut } from '@/lib/core/user/use-cases/LogOut'
 import { DrizzleAllowanceSettingRepository } from '@/lib/infra/allowance/DrizzleAllowanceSettingRepository'
 import { RoleAllowancePolicy } from '@/lib/infra/allowance/RoleAllowancePolicy'
 import { DrizzleKudoRepository } from '@/lib/infra/kudos/DrizzleKudoRepository'
 import { DrizzleReactionRepository } from '@/lib/infra/kudos/DrizzleReactionRepository'
 import { RoleKudoPolicy } from '@/lib/infra/kudos/RoleKudoPolicy'
 import { EnvAppConfig } from '@/lib/infra/shared/EnvAppConfig'
+import { NextCookieJar } from '@/lib/infra/shared/NextCookieJar'
 import { SystemClock } from '@/lib/infra/shared/SystemClock'
-import { UnauthenticatedIdentityProvider } from '@/lib/infra/shared/UnauthenticatedIdentityProvider'
 import {
   applyMigrations,
   openSqlite,
@@ -27,7 +30,9 @@ import {
   type SqliteConnection,
 } from '@/lib/infra/shared/db/connection'
 import { seedDemoData, type SeedCounts } from '@/lib/infra/shared/db/seed'
+import { DemoIdentityProvider } from '@/lib/infra/user/DemoIdentityProvider'
 import { DrizzleUserRepository } from '@/lib/infra/user/DrizzleUserRepository'
+import { RoleUserPolicy } from '@/lib/infra/user/RoleUserPolicy'
 
 /**
  * Composition root: the ONLY place where adapters and the database connection
@@ -39,6 +44,10 @@ export interface Container {
   readonly clock: Clock
   readonly config: AppConfig
   readonly listActiveUsers: ListActiveUsers
+  readonly logIn: LogIn
+  readonly logOut: LogOut
+  readonly getCurrentUser: GetCurrentUser
+  readonly canAccessAdmin: CanAccessAdmin
   readonly giveKudo: GiveKudo
   readonly listKudos: ListKudos
   readonly toggleReaction: ToggleReaction
@@ -76,9 +85,7 @@ const closeConnection = (): void => {
 export function makeContainer(): Container {
   const clock: Clock = new SystemClock()
   const config: AppConfig = new EnvAppConfig()
-  // Placeholder: nobody is identified yet, so every use-case answers Unauthorized.
-  // The "Demo login and app shell" work order replaces it here with the real adapter.
-  const identity: IdentityProvider = new UnauthenticatedIdentityProvider()
+  const userPolicy = new RoleUserPolicy()
   const kudoPolicy = new RoleKudoPolicy()
   const allowancePolicy = new RoleAllowancePolicy()
 
@@ -88,6 +95,9 @@ export function makeContainer(): Container {
   const usersRepository = () => new DrizzleUserRepository(db())
   const kudosRepository = () => new DrizzleKudoRepository(db())
   const allowanceSetting = () => new DrizzleAllowanceSettingRepository(db())
+  // Who is calling, and the session that says so. Swapping the demo login for
+  // SSO means replacing this one adapter (IdentityProvider + SessionStore).
+  const identity = () => new DemoIdentityProvider(new NextCookieJar(), usersRepository(), clock)
 
   const migrate = (): Result<void, InfrastructureError> => {
     try {
@@ -131,23 +141,35 @@ export function makeContainer(): Container {
     get listActiveUsers() {
       return new ListActiveUsers(usersRepository())
     },
+    get logIn() {
+      return new LogIn(usersRepository(), identity())
+    },
+    get logOut() {
+      return new LogOut(identity())
+    },
+    get getCurrentUser() {
+      return new GetCurrentUser(identity(), userPolicy, usersRepository())
+    },
+    get canAccessAdmin() {
+      return new CanAccessAdmin(identity(), userPolicy)
+    },
     get giveKudo() {
-      return new GiveKudo(identity, kudoPolicy, usersRepository(), kudosRepository(), allowanceSetting(), clock, config)
+      return new GiveKudo(identity(), kudoPolicy, usersRepository(), kudosRepository(), allowanceSetting(), clock, config)
     },
     get listKudos() {
-      return new ListKudos(identity, kudoPolicy, kudosRepository())
+      return new ListKudos(identity(), kudoPolicy, kudosRepository())
     },
     get toggleReaction() {
-      return new ToggleReaction(identity, kudoPolicy, new DrizzleReactionRepository(db()), clock)
+      return new ToggleReaction(identity(), kudoPolicy, new DrizzleReactionRepository(db()), clock)
     },
     get getRemainingAllowance() {
-      return new GetRemainingAllowance(identity, allowancePolicy, kudosRepository(), allowanceSetting(), clock, config)
+      return new GetRemainingAllowance(identity(), allowancePolicy, kudosRepository(), allowanceSetting(), clock, config)
     },
     get getMonthlyAllowance() {
-      return new GetMonthlyAllowance(identity, allowancePolicy, allowanceSetting())
+      return new GetMonthlyAllowance(identity(), allowancePolicy, allowanceSetting())
     },
     get setMonthlyAllowance() {
-      return new SetMonthlyAllowance(identity, allowancePolicy, allowanceSetting(), clock)
+      return new SetMonthlyAllowance(identity(), allowancePolicy, allowanceSetting(), clock)
     },
     maintenance,
   }

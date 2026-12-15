@@ -46,19 +46,32 @@ describe('makeContainer', () => {
     expect(result.ok === false && result.error._tag).toBe('Infrastructure')
   })
 
-  it('answers Unauthorized from every use-case that needs a caller until the demo login replaces the placeholder', async () => {
+  it('resolves identity from the request: outside a request every use-case that needs a caller fails without crashing', async () => {
     vi.stubEnv('DATABASE_PATH', ':memory:')
+    vi.stubEnv('SESSION_SECRET', 'x'.repeat(32))
     const container = makeContainer()
     container.maintenance.migrate()
 
     const results = await Promise.all([
+      container.getCurrentUser.execute(),
+      container.canAccessAdmin.execute(),
       container.giveKudo.execute({ receiverId: testUserId('u-anyone'), points: 10, message: 'hi', category: 'great_teamwork' }),
       container.listKudos.execute(),
-      container.getRemainingAllowance.execute(),
-      container.getMonthlyAllowance.execute(),
       container.setMonthlyAllowance.execute({ monthlyAllowance: 120 }),
     ])
 
-    expect(results.map((r) => (r.ok ? 'ok' : r.error._tag))).toEqual(['Unauthorized', 'Unauthorized', 'Unauthorized', 'Unauthorized', 'Unauthorized'])
+    // next/headers has no request here, so the cookie cannot be read: nobody is identified.
+    expect(results.map((r) => r.ok)).toEqual([false, false, false, false, false])
+  })
+
+  it('identifies nobody when SESSION_SECRET is missing (fails closed)', async () => {
+    vi.stubEnv('DATABASE_PATH', ':memory:')
+    vi.stubEnv('SESSION_SECRET', '')
+    const container = makeContainer()
+    container.maintenance.migrate()
+
+    const result = await container.getCurrentUser.execute()
+
+    expect(result.ok === false && result.error._tag).toBe('Unauthorized')
   })
 })

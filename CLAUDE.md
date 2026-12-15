@@ -103,9 +103,13 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 - `container.maintenance` (migrate, seed, recreate) is for the `npm run db:*` scripts only; lint forbids it in `app/`.
 - better-sqlite3 transactions are synchronous: no `async`/`await` inside a `db.transaction` callback. Transactions that check and then write use `{ behavior: 'immediate' }`.
 
-### Identity until the demo login
+### Identity: the demo login
 
-`makeContainer()` wires `UnauthenticatedIdentityProvider`, which always returns `Unauthorized`. The "Demo login and app shell" work order replaces it there. Never replace it with a fixed test user.
+- `DemoIdentityProvider` (`lib/infra/user/`) implements both `IdentityProvider` and the `SessionStore` port. The cookie `kudos_session` is `<base64url id>.<expiry ms from the Clock>.<HMAC-SHA256 with SESSION_SECRET>`, httpOnly, `SameSite=Lax`, 7 days. It carries no role: the role is read with `UserRepository.findById` on every request, so soft-deleted or unknown users are Unauthorized even with a valid cookie. Without a `SESSION_SECRET` of 32+ characters it fails closed. Swapping to SSO is a change in `makeContainer()` only.
+- Cookies are reached through `CookieJar` (`lib/infra/shared/`, `NextCookieJar` in the app, `InMemoryCookieJar` in tests). Never call `next/headers` from `lib/core`.
+- Protected pages live in `app/(app)/`. The layout and every page call `requireSignedIn()` (`app/_shell/currentUser.ts`). The admin page also runs `CanAccessAdmin` itself, because hiding the link is not protection.
+- `LogIn` and `ListActiveUsers` are the only use-cases without a policy: they run before anyone is identified. Logout is a form POST (server action), never a GET link.
+- Never replace the identity adapter with a fixed test user.
 
 ## Quality and security
 
