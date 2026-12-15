@@ -31,6 +31,10 @@ export type KudoLimitCrossed =
 
 export interface KudoListQuery {
   readonly viewerId: UserId
+  /** Only kudos this person received. */
+  readonly receiverId?: UserId
+  /** Only kudos this person gave. */
+  readonly senderId?: UserId
   readonly category?: KudoCategory
   readonly limit: number
   readonly before?: KudoCursor

@@ -103,6 +103,8 @@ export class DrizzleKudoRepository implements KudoRepository {
   async list(query: KudoListQuery): Promise<Result<KudoPage, InfrastructureError>> {
     try {
       const conditions: SQL[] = []
+      if (query.receiverId) conditions.push(eq(kudos.receiverId, query.receiverId))
+      if (query.senderId) conditions.push(eq(kudos.senderId, query.senderId))
       if (query.category) conditions.push(eq(kudos.category, query.category))
       if (query.before) {
         const { createdAt, id } = query.before
