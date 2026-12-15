@@ -62,11 +62,11 @@ export class DrizzleRewardRepository implements RewardRepository {
     }
   }
 
-  async create(fields: RewardFields, at: Date): Promise<Result<Reward, InfrastructureError>> {
+  async create(fields: RewardFields, label: string | null, at: Date): Promise<Result<Reward, InfrastructureError>> {
     try {
       const row = this.db
         .insert(rewards)
-        .values({ id: this.newId(), ...pick(fields), label: null, createdAt: at, updatedAt: at })
+        .values({ id: this.newId(), ...pick(fields), label, createdAt: at, updatedAt: at })
         .returning()
         .get()
       return ok(toReward(row))

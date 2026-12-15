@@ -105,9 +105,16 @@ describe('redemption actions', () => {
 
   it('lists: own requests and pending requests, and hides an Infrastructure message', async () => {
     const mine = new ListMyRedemptions(signedInAs(ana), grantsRedemption('listOwnRedemptions'), redemptions)
-    const pending = new ListPendingRedemptions(signedInAs(boss), grantsRedemption('listPendingRedemptions'), redemptions)
+    const pending = new ListPendingRedemptions(signedInAs(boss), grantsRedemption('listPendingRedemptions'), redemptions, redemptions)
     expect(await handleListMyRedemptions(mine)).toEqual({ ok: true, data: [] })
     expect(await handleListPendingRedemptions(pending)).toEqual({ ok: true, data: [] })
+
+    redemptions.received.set(ana.id, 400)
+    await handleRequestRedemption(request(), { rewardId: 'r-hoodie' })
+    const listed = await handleListPendingRedemptions(pending)
+    expect(listed.ok && listed.data.map((p) => [p.requester.id, p.reward.name, p.points, p.status, p.requestedAt, p.requesterAvailable])).toEqual([
+      [ana.id, 'Team hoodie', 300, 'pending', at.toISOString(), 100],
+    ])
 
     redemptions.failWith = new InfrastructureError('SQLITE_IOERR /data/kudos.db')
     expect(await handleListMyRedemptions(mine)).toEqual({ ok: false, error: { tag: 'Infrastructure', message: 'Something went wrong. Please try again.' } })

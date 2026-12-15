@@ -70,10 +70,11 @@ describe('DrizzleRewardRepository', () => {
       ])
     })
 
-    it('creates a reward with the given id, no label and both timestamps', async () => {
-      const result = await new DrizzleRewardRepository(connection.db, () => 'r-new').create(fields, later)
+    it('creates a reward with the given id, label and both timestamps', async () => {
+      const result = await new DrizzleRewardRepository(connection.db, () => 'r-new').create(fields, 'Example label', later)
 
-      expect(result).toEqual({ ok: true, value: { ...fields, id: 'r-new', label: null } })
+      expect(result).toEqual({ ok: true, value: { ...fields, id: 'r-new', label: 'Example label' } })
+      expect(row('r-new')).toMatchObject({ label: 'Example label' })
       expect(row('r-new')).toMatchObject({ createdAt: later, updatedAt: later, deletedAt: null })
     })
 
@@ -115,7 +116,7 @@ describe('DrizzleRewardRepository', () => {
     it('returns Infrastructure instead of throwing when a write fails', async () => {
       const repository = new DrizzleRewardRepository(connection.db)
       connection.close()
-      expect(await repository.create(fields, later)).toMatchObject({ ok: false, error: { _tag: 'Infrastructure' } })
+      expect(await repository.create(fields, null, later)).toMatchObject({ ok: false, error: { _tag: 'Infrastructure' } })
     })
   })
 })

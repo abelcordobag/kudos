@@ -104,3 +104,17 @@ A non-obvious pitfall or trap, learned the hard way.
 - **Why:** Writing a corrupt row to kill these would require bypassing the schema's CHECK constraints.
 - **Where:** `stryker.config.mjs`, `reports/mutation/` (git-ignored)
 - **Learned:** Before calling a survivor equivalent, check that the test data can tell it apart. Equal seed and request timestamps, or rows inserted in the expected order, hid two real gaps.
+
+## An sr-only header inside a scrolling table widens the page
+
+- **What:** A `sr-only` span (`position: absolute`) in a `<th>` escapes an `overflow-x-auto` wrapper that is not positioned. It is placed against the page, so the page gets a horizontal scroll at 375 px even though the table itself scrolls inside its box.
+- **Why:** An absolutely positioned element is clipped only by an overflow ancestor that is also its containing block.
+- **Where:** `app/_components/admin/RewardsAdmin.tsx`, `app/_components/profile/MyRequests.tsx`
+- **Learned:** Give every scrolling table wrapper `relative`. When `scrollWidth > clientWidth`, list the elements whose right edge passes the viewport to find the cause.
+
+## Run /verify-web against `next start`, not `next dev`
+
+- **What:** Against `next dev`, journeys failed at random: the server recompiled after an edit, and clicks landed before hydration and were lost. The same journeys passed 18/18 against `npm run build` + `next start`.
+- **Why:** Dev mode compiles routes on first request and reloads after file changes.
+- **Where:** local `/verify-web` runs
+- **Learned:** Build, start, reset the seed, then drive. A click right after a reload can still beat hydration, so wait for `load` and retry once when no answer comes.

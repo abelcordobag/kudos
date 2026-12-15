@@ -68,6 +68,7 @@ export async function handleGiveKudo(useCase: Runs<GiveKudo>, raw: unknown): Pro
 
 const listKudosSchema = z
   .strictObject({
+    mine: z.string().optional(),
     category: z.string().optional(),
     limit: z.number().optional(),
     cursor: z.string().optional(),
@@ -77,11 +78,12 @@ const listKudosSchema = z
 export async function handleListKudos(useCase: Runs<ListKudos>, raw: unknown): Promise<ActionResult<KudoPageDto>> {
   const parsed = listKudosSchema.safeParse(raw)
   if (!parsed.success) return fromZod(parsed.error)
-  const { category, limit, cursor } = parsed.data ?? {}
+  const { mine, category, limit, cursor } = parsed.data ?? {}
   const before = cursor === undefined ? undefined : decodeCursor(cursor)
   if (before === null) return invalid('Invalid page cursor', 'cursor')
 
   const result = await useCase.execute({
+    ...(mine !== undefined && { mine }),
     ...(category !== undefined && { category }),
     ...(limit !== undefined && { limit }),
     ...(before !== undefined && { before }),

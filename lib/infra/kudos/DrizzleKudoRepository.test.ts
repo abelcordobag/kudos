@@ -147,6 +147,18 @@ describe('DrizzleKudoRepository', () => {
       expect(result.ok && result.value.nextCursor).toBeNull()
     })
 
+    it('filters by receiver and by sender, also combined with a category', async () => {
+      const received = await repository.list({ viewerId: a, limit: 20, receiverId: a })
+      const given = await repository.list({ viewerId: a, limit: 20, senderId: a })
+      const givenFun = await repository.list({ viewerId: a, limit: 20, senderId: a, category: 'made_work_fun' })
+      const toC = await repository.list({ viewerId: a, limit: 20, receiverId: c })
+
+      expect(received.ok && received.value.items.map((k) => k.message)).toEqual(['newest'])
+      expect(given.ok && given.value.items.map((k) => k.message)).toEqual(['middle', 'oldest'])
+      expect(givenFun.ok && givenFun.value.items.map((k) => k.message)).toEqual(['oldest'])
+      expect(toC.ok && toC.value.items.map((k) => k.message)).toEqual(['middle'])
+    })
+
     it('filters by category', async () => {
       const result = await repository.list({ viewerId: a, limit: 20, category: 'made_work_fun' })
 
