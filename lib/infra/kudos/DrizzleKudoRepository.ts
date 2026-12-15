@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { and, count, desc, eq, gte, inArray, isNull, lt, or, sum } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, type SQL, sum } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { isKudoCategory, isReaction, REACTIONS, type Reaction } from '@/lib/core/kudos/domain/kudo'
-import type { Kudo, KudoFeedItem, KudoPerson } from '@/lib/core/kudos/domain/types'
+import type { Kudo, KudoFeedItem, KudoPage, KudoPerson, PublicKudo, TopReceiver } from '@/lib/core/kudos/domain/types'
 import type { KudoLimitCrossed, KudoLimits, KudoListQuery, KudoRepository, NewKudo } from '@/lib/core/kudos/ports/KudoRepository'
 import type { Interval } from '@/lib/core/shared/calendar'
 import { InfrastructureError } from '@/lib/core/shared/errors'
@@ -100,84 +100,120 @@ export class DrizzleKudoRepository implements KudoRepository {
     }
   }
 
-  async list(query: KudoListQuery) {
+  async list(query: KudoListQuery): Promise<Result<KudoPage, InfrastructureError>> {
     try {
-      const sender = alias(users, 'sender')
-      const receiver = alias(users, 'receiver')
-      const conditions = [activeKudo]
+      const conditions: SQL[] = []
       if (query.category) conditions.push(eq(kudos.category, query.category))
       if (query.before) {
         const { createdAt, id } = query.before
         const older = or(lt(kudos.createdAt, createdAt), and(eq(kudos.createdAt, createdAt), lt(kudos.id, id)))
         if (older) conditions.push(older)
       }
+      return ok(this.feed(conditions, query.limit, query.viewerId))
+    } catch (cause) {
+      return failure('list kudos', cause)
+    }
+  }
 
+  async latest(): Promise<Result<PublicKudo | null, InfrastructureError>> {
+    try {
+      const newest = this.feed([], 1, null).items[0]
+      if (!newest) return ok(null)
+      const { id, sender, receiver, points, message, category, createdAt, reactions: counts } = newest
+      return ok({ id, sender, receiver, points, message, category, createdAt, reactions: counts })
+    } catch (cause) {
+      return failure('read the latest kudo', cause)
+    }
+  }
+
+  async topReceivers(month: Interval, limit: number): Promise<Result<readonly TopReceiver[], InfrastructureError>> {
+    try {
+      const total = sum(kudos.points)
       const rows = this.db
-        .select({
-          id: kudos.id,
-          points: kudos.points,
-          message: kudos.message,
-          category: kudos.category,
-          createdAt: kudos.createdAt,
-          senderId: sender.id,
-          senderName: sender.name,
-          senderAvatar: sender.avatarUrl,
-          receiverId: receiver.id,
-          receiverName: receiver.name,
-          receiverAvatar: receiver.avatarUrl,
-        })
+        .select({ id: users.id, name: users.name, avatarUrl: users.avatarUrl, points: total })
         .from(kudos)
-        .innerJoin(sender, eq(kudos.senderId, sender.id))
-        .innerJoin(receiver, eq(kudos.receiverId, receiver.id))
-        .where(and(...conditions))
-        .orderBy(desc(kudos.createdAt), desc(kudos.id))
-        .limit(query.limit + 1)
+        .innerJoin(users, eq(kudos.receiverId, users.id))
+        .where(and(activeKudo, isNull(users.deletedAt), within(kudos.createdAt, month)))
+        .groupBy(users.id)
+        .orderBy(desc(total), asc(users.name), asc(users.id))
+        .limit(limit)
         .all()
+      return ok(rows.map((row) => ({ person: { id: brandUser(row.id), name: row.name, avatarUrl: row.avatarUrl }, points: Number(row.points ?? 0) })))
+    } catch (cause) {
+      return failure('rank the receivers', cause)
+    }
+  }
 
-      const page = rows.slice(0, query.limit)
-      const ids = page.map((row) => row.id)
-      const counts = new Map<string, Record<Reaction, number>>()
-      const mine = new Map<string, Reaction[]>()
-      if (ids.length > 0) {
-        const activeReaction = and(isNull(reactions.deletedAt), inArray(reactions.kudoId, ids))
-        for (const r of this.db
-          .select({ kudoId: reactions.kudoId, reaction: reactions.reaction, n: count() })
-          .from(reactions)
-          .where(activeReaction)
-          .groupBy(reactions.kudoId, reactions.reaction)
-          .all()) {
-          if (!isReaction(r.reaction)) continue
-          const entry = counts.get(r.kudoId) ?? emptyCounts()
-          entry[r.reaction] = r.n
-          counts.set(r.kudoId, entry)
-        }
+  /** Newest first, with reaction counts, and the viewer's own reactions when there is a viewer. Throws on failure. */
+  private feed(conditions: readonly SQL[], limit: number, viewerId: UserId | null): KudoPage {
+    const sender = alias(users, 'sender')
+    const receiver = alias(users, 'receiver')
+
+    const rows = this.db
+      .select({
+        id: kudos.id,
+        points: kudos.points,
+        message: kudos.message,
+        category: kudos.category,
+        createdAt: kudos.createdAt,
+        senderId: sender.id,
+        senderName: sender.name,
+        senderAvatar: sender.avatarUrl,
+        receiverId: receiver.id,
+        receiverName: receiver.name,
+        receiverAvatar: receiver.avatarUrl,
+      })
+      .from(kudos)
+      .innerJoin(sender, eq(kudos.senderId, sender.id))
+      .innerJoin(receiver, eq(kudos.receiverId, receiver.id))
+      .where(and(activeKudo, ...conditions))
+      .orderBy(desc(kudos.createdAt), desc(kudos.id))
+      .limit(limit + 1)
+      .all()
+
+    const page = rows.slice(0, limit)
+    const ids = page.map((row) => row.id)
+    const counts = new Map<string, Record<Reaction, number>>()
+    const mine = new Map<string, Reaction[]>()
+    if (ids.length > 0) {
+      const activeReaction = and(isNull(reactions.deletedAt), inArray(reactions.kudoId, ids))
+      for (const r of this.db
+        .select({ kudoId: reactions.kudoId, reaction: reactions.reaction, n: count() })
+        .from(reactions)
+        .where(activeReaction)
+        .groupBy(reactions.kudoId, reactions.reaction)
+        .all()) {
+        if (!isReaction(r.reaction)) continue
+        const entry = counts.get(r.kudoId) ?? emptyCounts()
+        entry[r.reaction] = r.n
+        counts.set(r.kudoId, entry)
+      }
+      if (viewerId !== null) {
         for (const r of this.db
           .select({ kudoId: reactions.kudoId, reaction: reactions.reaction })
           .from(reactions)
-          .where(and(activeReaction, eq(reactions.userId, query.viewerId)))
+          .where(and(activeReaction, eq(reactions.userId, viewerId)))
           .all()) {
           if (!isReaction(r.reaction)) continue
           mine.set(r.kudoId, [...(mine.get(r.kudoId) ?? []), r.reaction])
         }
       }
-
-      const person = (id: string, name: string, avatarUrl: string | null): KudoPerson => ({ id: brandUser(id), name, avatarUrl })
-      const items: KudoFeedItem[] = page.map((row) => ({
-        id: brandKudo(row.id),
-        sender: person(row.senderId, row.senderName, row.senderAvatar),
-        receiver: person(row.receiverId, row.receiverName, row.receiverAvatar),
-        points: row.points,
-        message: row.message,
-        category: categoryOf(row.category),
-        createdAt: row.createdAt,
-        reactions: counts.get(row.id) ?? emptyCounts(),
-        myReactions: REACTIONS.filter((reaction) => mine.get(row.id)?.includes(reaction)),
-      }))
-      const last = items.at(-1)
-      return ok({ items, nextCursor: rows.length > query.limit && last ? { createdAt: last.createdAt, id: last.id } : null })
-    } catch (cause) {
-      return failure('list kudos', cause)
     }
+
+    const person = (id: string, name: string, avatarUrl: string | null): KudoPerson => ({ id: brandUser(id), name, avatarUrl })
+    const items: KudoFeedItem[] = page.map((row) => ({
+      id: brandKudo(row.id),
+      sender: person(row.senderId, row.senderName, row.senderAvatar),
+      receiver: person(row.receiverId, row.receiverName, row.receiverAvatar),
+      points: row.points,
+      message: row.message,
+      category: categoryOf(row.category),
+      createdAt: row.createdAt,
+      reactions: counts.get(row.id) ?? emptyCounts(),
+      myReactions: REACTIONS.filter((reaction) => mine.get(row.id)?.includes(reaction)),
+    }))
+    const last = items.at(-1)
+    return { items, nextCursor: rows.length > limit && last ? { createdAt: last.createdAt, id: last.id } : null }
   }
 }
 

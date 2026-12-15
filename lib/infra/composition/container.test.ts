@@ -35,7 +35,20 @@ describe('makeContainer', () => {
     const listed = await container.listActiveUsers.execute()
 
     expect(listed.ok && listed.value).toHaveLength(12)
-    expect(listed.ok && Object.keys(listed.value[0] ?? {}).sort()).toEqual(['avatarUrl', 'id', 'name'])
+    expect(listed.ok && Object.keys(listed.value[0] ?? {}).sort()).toEqual(['canAdminister', 'id', 'name'])
+    expect(listed.ok && listed.value.filter((p) => p.canAdminister).map((p) => p.name)).toEqual(['Ava Thompson'])
+
+    // The welcome page's public reads answer from the seed with no caller.
+    const [rules, latest, top, catalog] = await Promise.all([
+      container.getGameRules.execute(),
+      container.getLatestKudo.execute(),
+      container.listTopReceivers.execute({ limit: 3 }),
+      container.listRewardCatalog.execute(),
+    ])
+    expect(rules.ok && rules.value.monthlyAllowance).toBe(100)
+    expect(latest.ok && latest.value !== null).toBe(true)
+    expect(top.ok && top.value).toHaveLength(3)
+    expect(catalog.ok && catalog.value).toHaveLength(8)
   })
 
   it('returns an error, not a crash, when DATABASE_PATH is missing', () => {
@@ -58,10 +71,11 @@ describe('makeContainer', () => {
       container.giveKudo.execute({ receiverId: testUserId('u-anyone'), points: 10, message: 'hi', category: 'great_teamwork' }),
       container.listKudos.execute(),
       container.setMonthlyAllowance.execute({ monthlyAllowance: 120 }),
+      container.getMyPoints.execute(),
     ])
 
     // next/headers has no request here, so the cookie cannot be read: nobody is identified.
-    expect(results.map((r) => r.ok)).toEqual([false, false, false, false, false])
+    expect(results.map((r) => r.ok)).toEqual([false, false, false, false, false, false])
   })
 
   it('identifies nobody when SESSION_SECRET is missing (fails closed)', async () => {

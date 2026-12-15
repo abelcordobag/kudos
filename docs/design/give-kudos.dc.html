@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kudos — Give kudos dialog</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Michroma&amp;family=Silkscreen&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2BB7AC}a:hover{color:#5FD3C9}
+.px{font-family:'Silkscreen',monospace;letter-spacing:.04em}
+</style>
+</helmet>
+<div style="width: 600px; height: 860px; box-sizing: border-box; background: #05070A; padding: 24px; font-family: 'DM Sans', system-ui, sans-serif; color: #F3F6FA; font-size: 15px; line-height: 1.5">
+<form style="background: #14181F; border: 1px solid #1F5C58; box-shadow: 0 0 0 4px #0F2624; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: start; gap: 12px">
+<div>
+<span class="px" style="font-size: 12px; color: #2BB7AC">NEW KUDO</span>
+<h1 style="margin: 4px 0 0; font-family: Michroma, sans-serif; font-size: 22px; font-weight: 400">Give kudos</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #98A4B3">You have <b style="color: #F3F6FA">40 of 100</b> points left this month (resets Jan 1).</p>
+</div>
+<button type="button" aria-label="Close" style="background: none; border: 1px solid #262C36; color: #B7C0CC; border-radius: 999px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+
+<div>
+<label for="to" style="display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px">To</label>
+<select id="to" style="width: 100%; box-sizing: border-box; background: #0A0C10; color: #F3F6FA; border: 1px solid #262C36; border-radius: 12px; padding: 11px 12px; font: inherit"><option>Noah Patel</option></select>
+</div>
+
+<fieldset style="border: 0; padding: 0; margin: 0">
+<legend style="font-size: 14px; font-weight: 600; margin-bottom: 6px">Points</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<button type="button" aria-pressed="false" class="px" style="min-width: 52px; min-height: 40px; border-radius: 999px; border: 1px solid #262C36; background: transparent; color: #B7C0CC; font-size: 15px; cursor: pointer">5</button>
+<button type="button" aria-pressed="false" class="px" style="min-width: 52px; min-height: 40px; border-radius: 999px; border: 1px solid #262C36; background: transparent; color: #B7C0CC; font-size: 15px; cursor: pointer">10</button>
+<button type="button" aria-pressed="true" class="px" style="min-width: 52px; min-height: 40px; border-radius: 999px; border: 1px solid #2BB7AC; background: #2BB7AC; color: #0A0C10; font-size: 15px; cursor: pointer">20</button>
+<button type="button" aria-pressed="false" class="px" style="min-width: 52px; min-height: 40px; border-radius: 999px; border: 1px solid #262C36; background: transparent; color: #B7C0CC; font-size: 15px; cursor: pointer">50</button>
+<label for="pts" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Points (5–50)</label>
+<input id="pts" type="number" value="20" min="5" max="50" style="width: 84px; background: #0A0C10; color: #F3F6FA; border: 1px solid #262C36; border-radius: 12px; padding: 9px 12px; font: inherit">
+</div>
+</fieldset>
+
+<fieldset style="border: 0; padding: 0; margin: 0">
+<legend style="font-size: 14px; font-weight: 600; margin-bottom: 6px">Category</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<label style="font-size: 14px; padding: 7px 14px; border-radius: 999px; background: #2BB7AC; color: #0A0C10; font-weight: 600"><input type="radio" name="cat" checked style="position: absolute; opacity: 0">Taught me something</label>
+<label style="font-size: 14px; padding: 7px 14px; border-radius: 999px; border: 1px solid #262C36; color: #B7C0CC"><input type="radio" name="cat" style="position: absolute; opacity: 0">Saved the day</label>
+<label style="font-size: 14px; padding: 7px 14px; border-radius: 999px; border: 1px solid #262C36; color: #B7C0CC"><input type="radio" name="cat" style="position: absolute; opacity: 0">Great teamwork</label>
+<label style="font-size: 14px; padding: 7px 14px; border-radius: 999px; border: 1px solid #262C36; color: #B7C0CC"><input type="radio" name="cat" style="position: absolute; opacity: 0">Above and beyond</label>
+<label style="font-size: 14px; padding: 7px 14px; border-radius: 999px; border: 1px solid #262C36; color: #B7C0CC"><input type="radio" name="cat" style="position: absolute; opacity: 0">Made work fun</label>
+</div>
+</fieldset>
+
+<div>
+<label for="msg" style="display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px">Message</label>
+<textarea id="msg" rows="4" style="width: 100%; box-sizing: border-box; background: #0A0C10; color: #F3F6FA; border: 1px solid #262C36; border-radius: 12px; padding: 11px 12px; font: inherit; resize: vertical">Your walkthrough of the deploy pipeline finally made rollbacks click for me.</textarea>
+<div style="text-align: right; font-size: 12px; color: #98A4B3">76/280</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; background: #0F2624; border: 1px solid #1F5C58; border-radius: 14px; padding: 12px 14px">
+<span class="px" style="font-size: 20px; color: #FF4040">+20 XP</span>
+<span style="font-size: 14px; color: #B7C0CC">for Noah · you keep <b style="color: #F3F6FA">20</b> points to give</span>
+</div>
+
+<div style="display: flex; justify-content: flex-end; gap: 10px">
+<a href="Main.dc.html" style="color: #B7C0CC; text-decoration: none; padding: 12px 18px; border-radius: 999px">Cancel</a>
+<button type="submit" style="background: #2BB7AC; color: #0A0C10; border: 0; font: inherit; font-weight: 600; padding: 12px 24px; border-radius: 999px; min-height: 46px; cursor: pointer">Send kudos</button>
+</div>
+</form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

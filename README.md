@@ -50,13 +50,13 @@ Balances are never stored: received, reserved and spent points are computed from
 
 ## Demo login
 
-There is no real authentication in the MVP. `/login` lists the active people; choosing one signs you in as that person. Every other page sends you to `/login` without a session. The Admin link is shown only to admins, and `/admin` answers "Not authorized" to anyone else. Log out from the header.
+There is no real authentication in the MVP. `/login` is the welcome page: the rules, the latest kudo, the reward catalog (marked as examples), this month's top receivers and, last, Player select with every active person (the HR admin is tagged). Choosing a card and pressing Start signs you in as that person; everything on the page before that is public data read through use-cases. Every other page sends you to `/login` without a session. The Admin link is shown only to admins, and `/admin` answers "Not authorized" to anyone else. Log out from the header.
 
 The session is an httpOnly, `SameSite=Lax` cookie holding only the user id and an expiry 7 days ahead, signed with `SESSION_SECRET`. The role is read from the database on every request, so a deleted user or a changed role takes effect at once. A tampered, expired or unknown cookie counts as signed out. Company SSO can replace it later by swapping one adapter in `makeContainer()`.
 
 ## The Wall
 
-`/` shows kudos newest first, 20 at a time with "Load more". The category chips set `?category=` in the URL; an unknown value shows everything. 👏 ❤️ 🚀 toggle your reaction. "Give kudos" opens a form that shows what you have left to give this month. A sent kudo appears at the top with a short confetti burst, which is skipped when the system asks for reduced motion. The server decides every rule; the form only words its answer.
+`/` shows kudos newest first, 20 at a time with "Load more". The category chips set `?category=` in the URL; an unknown value shows everything. Clap, love and rocket toggle your reaction. The side column shows the points you have left to give, the XP (received points) you can spend and this month's most thanked people. "Give kudos" opens a form that shows what you have left and a live line with what the kudo gives and what you keep. A sent kudo appears at the top with a short confetti burst, which is skipped when the system asks for reduced motion. The server decides every rule; the form only words its answer.
 
 ## Server actions
 
@@ -66,12 +66,13 @@ The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }`
 | --- | --- |
 | `giveKudo({ receiverId, points, message, category })` | Gives a kudo from the signed-in person |
 | `listKudos({ category?, limit?, cursor? })` | Kudos newest first, 20 per page by default (max 50) |
-| `toggleReaction({ kudoId, reaction })` | Adds or removes 👏 (`clap`), ❤️ (`heart`) or 🚀 (`rocket`) |
+| `toggleReaction({ kudoId, reaction })` | Adds or removes `clap`, `heart` (love) or `rocket` |
+| `listTopReceivers({ limit })` | Most points received this month (1–10 people); public |
 | `getRemainingAllowance()` | Allowance, given and remaining this month, and when it resets |
 | `getMonthlyAllowance()` / `setMonthlyAllowance({ monthlyAllowance })` | Read the setting; change it (admin only, 0–1000) |
 | `logIn(form)` / `logOut()` | Demo login with the chosen `userId`; log out (form POST only) |
 
-Without a valid session every action answers `Unauthorized`.
+Without a valid session every action except `listTopReceivers` answers `Unauthorized`.
 
 ## Architecture
 

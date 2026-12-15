@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 
-const COLORS = ['#6366f1', '#f59e0b', '#ec4899', '#10b981', '#38bdf8', '#f43f5e']
+// Theme tokens (globals.css), so the burst uses the design's palette.
+const COLORS = ['var(--k-accent)', 'var(--k-mark)', 'var(--k-gold)', 'var(--k-silver)', 'var(--k-bronze)', 'var(--k-accent-hover)']
 const PIECES = 40
 const DURATION_MS = 1800
 
@@ -15,7 +16,7 @@ const makePieces = (burst: number): Piece[] =>
     delay: Math.random() * 250,
     drift: (Math.random() - 0.5) * 160,
     spin: (Math.random() - 0.5) * 1080,
-    color: COLORS[i % COLORS.length] ?? '#6366f1',
+    color: COLORS[i % COLORS.length] ?? 'var(--k-accent)',
     size: 6 + Math.random() * 6,
   }))
 

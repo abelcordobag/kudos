@@ -6,8 +6,10 @@ import { Avatar } from '../_components/Avatar'
 import { DemoBanner } from '../_components/DemoBanner'
 import { NavLinks } from '../_components/NavLinks'
 import { ProblemMessage } from '../_components/ProblemMessage'
+import { Brand } from '../_components/TallerMark'
 import { ThemeToggle } from '../_components/ThemeToggle'
 import { requireSignedIn } from '../_shell/currentUser'
+import { myPoints } from '../_shell/myPoints'
 
 export default async function AppShell({ children }: { children: ReactNode }) {
   const banner = <DemoBanner resetIntervalHours={makeContainer().demoConfig.resetIntervalHours} />
@@ -23,39 +25,39 @@ export default async function AppShell({ children }: { children: ReactNode }) {
     )
   }
   const { user } = state
+  const points = await myPoints()
 
   return (
     <div className="min-h-dvh">
       {banner}
-      <header className="border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center justify-between gap-3">
-            <Link href="/" className="text-lg font-semibold tracking-tight">
-              Kudos
-            </Link>
-            <div className="flex items-center gap-1 sm:hidden">
-              <ThemeToggle />
-            </div>
+      <header className="border-b border-line-soft">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3.5 sm:px-6">
+          <Link href="/" aria-label="Kudos by Taller, the Wall" className="rounded-lg focus-visible:outline-2 focus-visible:outline-accent">
+            <Brand />
+          </Link>
+          <div className="order-last w-full min-w-0 lg:order-none lg:w-auto">
+            <NavLinks showAdmin={user.canAccessAdmin} />
           </div>
-          <NavLinks showAdmin={user.canAccessAdmin} />
-          <div className="flex items-center gap-2">
-            <Avatar name={user.name} url={user.avatarUrl} size={32} />
-            <span className="max-w-[10rem] truncate text-sm font-medium">{user.name}</span>
+          <div className="flex min-w-0 items-center gap-3">
+            {points.ok && (
+              <span className="pixel shrink-0 rounded-full border border-xp-line bg-xp-soft px-2.5 py-1.5 text-[13px] text-xp" data-testid="shell-xp">
+                {points.data.received} XP<span className="sr-only"> received</span>
+              </span>
+            )}
+            <Avatar id={user.id} name={user.name} url={user.avatarUrl} size={34} />
+            <span className="sr-only max-w-40 truncate text-sm sm:not-sr-only" data-testid="shell-user">
+              {user.name}
+            </span>
+            <ThemeToggle />
             <form action={logOut}>
-              <button
-                type="submit"
-                className="rounded-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-              >
+              <button type="submit" className="rounded-full px-1 text-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
                 Log out
               </button>
             </form>
-            <div className="hidden sm:block">
-              <ThemeToggle />
-            </div>
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-[1200px] px-4 pt-8 pb-16 sm:px-6">{children}</main>
     </div>
   )
 }

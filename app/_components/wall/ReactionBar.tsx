@@ -1,9 +1,18 @@
 'use client'
 
-import { type Reaction, REACTION_EMOJI, REACTIONS } from '@/lib/core/kudos/domain/kudo'
+import type { ComponentType } from 'react'
+import { type Reaction, REACTIONS } from '@/lib/core/kudos/domain/kudo'
+import { ClapIcon, LoveIcon, RocketIcon } from '../icons'
 
-const LABELS: Readonly<Record<Reaction, string>> = { clap: 'Clap', heart: 'Love', rocket: 'Rocket' }
+export const REACTION_LABELS: Readonly<Record<Reaction, string>> = { clap: 'Clap', heart: 'Love', rocket: 'Rocket' }
+const ICONS: Readonly<Record<Reaction, ComponentType<{ size?: number }>>> = { clap: ClapIcon, heart: LoveIcon, rocket: RocketIcon }
 
+export const reactionPill = (active: boolean) =>
+  `inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-[13px] ${
+    active ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-ink-soft'
+  }`
+
+/** Clap, love and rocket as stroke icons; each button is named "Clap (4)" and pressed when it is yours. */
 export function ReactionBar({
   counts,
   mine,
@@ -19,21 +28,18 @@ export function ReactionBar({
     <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Reactions">
       {REACTIONS.map((reaction) => {
         const active = mine.includes(reaction)
+        const Icon = ICONS[reaction]
         return (
           <button
             key={reaction}
             type="button"
             aria-pressed={active}
-            aria-label={`${LABELS[reaction]} (${counts[reaction]})`}
+            aria-label={`${REACTION_LABELS[reaction]} (${counts[reaction]})`}
             disabled={pending}
             onClick={() => onToggle(reaction)}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition disabled:opacity-60 ${
-              active
-                ? 'border-indigo-400 bg-indigo-50 text-indigo-800 dark:border-indigo-500 dark:bg-indigo-950 dark:text-indigo-200'
-                : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
+            className={`${reactionPill(active)} cursor-pointer transition hover:border-accent-line focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60`}
           >
-            <span aria-hidden>{REACTION_EMOJI[reaction]}</span>
+            <Icon size={15} />
             <span className="tabular-nums">{counts[reaction]}</span>
           </button>
         )

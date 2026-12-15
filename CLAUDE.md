@@ -25,7 +25,7 @@ Internal web app where teammates recognize each other with kudos and points, and
 
 ## Technology stack
 
-- Next.js (App Router) + TypeScript (strict) + Tailwind CSS 4. UI in English, light and dark mode.
+- Next.js (App Router) + TypeScript (strict) + Tailwind CSS 4. UI in English, dark by default with a light theme (see "Design").
 - SQLite through Drizzle ORM (`better-sqlite3` driver). Moving to Postgres must only require new adapters and a connection change, so nothing outside `lib/infra` may know which database is used.
 - Vitest for unit tests. ESLint (flat config) for lint and for the architecture boundary.
 - npm. Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
@@ -125,8 +125,18 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 - `DemoIdentityProvider` (`lib/infra/user/`) implements both `IdentityProvider` and the `SessionStore` port. The cookie `kudos_session` is `<base64url id>.<expiry ms from the Clock>.<HMAC-SHA256 with SESSION_SECRET>`, httpOnly, `SameSite=Lax`, 7 days. It carries no role: the role is read with `UserRepository.findById` on every request, so soft-deleted or unknown users are Unauthorized even with a valid cookie. Without a `SESSION_SECRET` of 32+ characters it fails closed. Swapping to SSO is a change in `makeContainer()` only.
 - Cookies are reached through `CookieJar` (`lib/infra/shared/`, `NextCookieJar` in the app, `InMemoryCookieJar` in tests). Never call `next/headers` from `lib/core`.
 - Protected pages live in `app/(app)/`. The layout and every page call `requireSignedIn()` (`app/_shell/currentUser.ts`). The admin page also runs `CanAccessAdmin` itself, because hiding the link is not protection.
-- `LogIn` and `ListActiveUsers` are the only use-cases without a policy: they run before anyone is identified. Logout is a form POST (server action), never a GET link.
+- Use-cases without a caller check run before anyone is identified, and are only these: `LogIn`, `ListActiveUsers` (the player select: id, name and `canAdminister`, a flag the `UserPolicy` computes, never the role or the email) and the welcome page's public reads `GetGameRules`, `GetLatestKudo`, `ListTopReceivers` and `ListRewardCatalog`. A public read returns only data the demo already shows everyone and nothing about the viewer. Anything else asks identity and a policy. Logout is a form POST (server action), never a GET link.
 - Never replace the identity adapter with a fixed test user.
+
+## Design ("Kudos by Taller")
+
+- The approved designs are in `docs/design/` (welcome, wall, give-kudos, profile, rewards, admin, recap). They are references for layout, copy, colors and states; rebuild them with the app's components, never paste their markup. Their levels, badges and numbers are illustrative: every number on screen comes from a use-case.
+- **Colors exist only as tokens in `app/globals.css`**: `--k-*` variables per theme (`:root`/`[data-theme=dark]` and `[data-theme=light]`) exposed as Tailwind utilities (`bg-surface`, `text-muted`, `border-line`, `text-accent-text`, `text-xp`…). The `kudos/app-entry-syntax` lint block fails on hex, `rgb()`/`hsl()`, Tailwind palette classes (`bg-slate-…`, `text-white`) and named colors in inline styles anywhere in `app/`. Use `currentColor` in SVG and `var(--k-…)` when a style needs a value. A new color is a new token in both themes.
+- Text tokens keep at least 4.5:1 in both themes (icons 3:1); `app/tokens.test.ts` checks every pair from `globals.css`. Teal and red have darker text variants in light (`accent-text`, `xp`).
+- Dark is the default: `<html data-theme>` is `dark` unless the `theme` cookie says `light`.
+- Fonts come from `next/font` (`app/fonts.ts`): DM Sans (body, `font-sans`), Michroma (titles, `font-display`), Silkscreen (small labels, the `pixel` utility). They are self-hosted at build time and have system fallbacks.
+- The Taller mark is `app/_components/TallerMark.tsx` (`Brand` adds "Kudos by Taller"). Icons are stroke SVGs in `app/_components/icons.tsx`; a control that holds an icon carries the accessible name.
+- The public-demo banner keeps its wording; only its style follows the design.
 
 ## Quality and security
 

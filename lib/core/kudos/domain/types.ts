@@ -32,6 +32,19 @@ export interface KudoFeedItem {
   readonly myReactions: readonly Reaction[]
 }
 
+/**
+ * A kudo as anyone may see it, signed in or not: the same public fields as the
+ * Wall, without anything about the person looking at it.
+ */
+export type PublicKudo = Omit<KudoFeedItem, 'myReactions'>
+
+/** A row of the "most thanked this month" leaderboard. */
+export interface TopReceiver {
+  readonly person: KudoPerson
+  /** Points received in the month. */
+  readonly points: number
+}
+
 /** Position in the feed: newest first, ties broken by id. */
 export interface KudoCursor {
   readonly createdAt: Date

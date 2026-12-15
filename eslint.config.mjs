@@ -110,17 +110,45 @@ const compositionRootOnly = {
 
 // The database maintenance operations (migrate, seed, recreate) belong to the
 // npm db:* scripts, never to a page, action or route.
-const noMaintenanceInApp = {
-  name: 'kudos/no-maintenance-in-app',
+const NO_MAINTENANCE = [
+  {
+    selector: "MemberExpression[property.name='maintenance']",
+    message: 'container.maintenance is for the npm db:* scripts only. Entry adapters execute use-cases.',
+  },
+]
+
+// Colors come only from the design tokens in app/globals.css (bg-surface,
+// text-muted, var(--k-accent)…). A hex, rgb()/hsl() value or a Tailwind palette
+// class in app/ fails, in class names, SVG attributes and inline styles alike,
+// so an inline style is no way around it. `currentColor`, `transparent` and
+// `var(--…)` are fine.
+const TOKENS_ONLY = 'Use a design token from app/globals.css (e.g. bg-surface, text-accent-text, var(--k-accent)), not a raw color.'
+const HEX = '/(^|[^\\w&])#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})(?![\\w-])/i'
+const COLOR_FUNCTION = '/\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(/i'
+const PALETTE_CLASS =
+  '/(^|[\\s:])(bg|text|border(-[trblxy])?|ring|outline|fill|stroke|from|via|to|shadow|decoration|accent|caret|divide|placeholder)-(white|black|(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d{2,3})\\b/'
+const COLOR_STYLE_KEY = '/^(color|background|backgroundColor|border|borderColor|borderTopColor|borderRightColor|borderBottomColor|borderLeftColor|outline|outlineColor|fill|stroke|boxShadow|textDecorationColor|caretColor)$/'
+const TOKENS_ONLY_SELECTORS = [
+  { selector: `Literal[value=${HEX}]`, message: TOKENS_ONLY },
+  { selector: `TemplateElement[value.raw=${HEX}]`, message: TOKENS_ONLY },
+  { selector: `Literal[value=${COLOR_FUNCTION}]`, message: TOKENS_ONLY },
+  { selector: `TemplateElement[value.raw=${COLOR_FUNCTION}]`, message: TOKENS_ONLY },
+  { selector: `Literal[value=${PALETTE_CLASS}]`, message: TOKENS_ONLY },
+  { selector: `TemplateElement[value.raw=${PALETTE_CLASS}]`, message: TOKENS_ONLY },
+  {
+    // A named color in an inline style (color: 'red'): only var(--…), currentColor, transparent or inherit.
+    selector: `JSXAttribute[name.name='style'] Property[key.name=${COLOR_STYLE_KEY}] > Literal:not([value=/^(var\\(|currentColor$|transparent$|inherit$|none$)/])`,
+    message: TOKENS_ONLY,
+  },
+]
+
+// One block for app/: ESLint keeps only the last config of a rule per file,
+// so these selectors live together.
+const appRestrictedSyntax = {
+  name: 'kudos/app-entry-syntax',
   files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}'],
   rules: {
-    'no-restricted-syntax': [
-      'error',
-      {
-        selector: "MemberExpression[property.name='maintenance']",
-        message: 'container.maintenance is for the npm db:* scripts only. Entry adapters execute use-cases.',
-      },
-    ],
+    'no-restricted-syntax': ['error', ...NO_MAINTENANCE, ...TOKENS_ONLY_SELECTORS],
   },
 }
 
@@ -148,7 +176,7 @@ export default defineConfig([
   ...nextTs,
   coreBoundary,
   compositionRootOnly,
-  noMaintenanceInApp,
+  appRestrictedSyntax,
   noHardDeletes,
   globalIgnores(['.next/**', 'out/**', 'build/**', 'coverage/**', 'next-env.d.ts', '.claude/**', '.chiron/**']),
 ])

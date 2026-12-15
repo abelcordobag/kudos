@@ -20,10 +20,10 @@ describe('DemoBanner', () => {
     expect(text(renderToStaticMarkup(<DemoBanner resetIntervalHours={1} />))).toContain('resets every 1 hour.')
   })
 
-  it('has dark-mode styles and no dismiss control', () => {
+  it('uses the theme tokens (it follows dark and light) and has no dismiss control', () => {
     const html = renderToStaticMarkup(<DemoBanner resetIntervalHours={6} />)
 
-    expect(html).toContain('dark:bg-amber-950/60')
+    expect(html).toContain('bg-accent text-on-accent')
     expect(html).not.toContain('<button')
   })
 })

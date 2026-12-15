@@ -1,14 +1,19 @@
 import { randomUUID } from 'node:crypto'
+import { GetGameRules } from '@/lib/core/allowance/use-cases/GetGameRules'
 import { GetMonthlyAllowance } from '@/lib/core/allowance/use-cases/GetMonthlyAllowance'
 import { GetRemainingAllowance } from '@/lib/core/allowance/use-cases/GetRemainingAllowance'
 import { SetMonthlyAllowance } from '@/lib/core/allowance/use-cases/SetMonthlyAllowance'
 import type { DemoConfig } from '@/lib/core/demo/ports/DemoConfig'
 import type { RestoredCounts } from '@/lib/core/demo/ports/DemoDataStore'
 import { RunDemoResetIfDue } from '@/lib/core/demo/use-cases/RunDemoResetIfDue'
+import { GetLatestKudo } from '@/lib/core/kudos/use-cases/GetLatestKudo'
 import { GiveKudo } from '@/lib/core/kudos/use-cases/GiveKudo'
 import { ListKudoRecipients } from '@/lib/core/kudos/use-cases/ListKudoRecipients'
 import { ListKudos } from '@/lib/core/kudos/use-cases/ListKudos'
+import { ListTopReceivers } from '@/lib/core/kudos/use-cases/ListTopReceivers'
 import { ToggleReaction } from '@/lib/core/kudos/use-cases/ToggleReaction'
+import { GetMyPoints } from '@/lib/core/redemption/use-cases/GetMyPoints'
+import { ListRewardCatalog } from '@/lib/core/rewards/use-cases/ListRewardCatalog'
 import { CheckHealth } from '@/lib/core/shared/CheckHealth'
 import type { AppConfig } from '@/lib/core/shared/config'
 import type { Clock } from '@/lib/core/shared/clock'
@@ -24,6 +29,9 @@ import { RoleAllowancePolicy } from '@/lib/infra/allowance/RoleAllowancePolicy'
 import { DrizzleKudoRepository } from '@/lib/infra/kudos/DrizzleKudoRepository'
 import { DrizzleReactionRepository } from '@/lib/infra/kudos/DrizzleReactionRepository'
 import { RoleKudoPolicy } from '@/lib/infra/kudos/RoleKudoPolicy'
+import { DrizzlePointsLedger } from '@/lib/infra/redemption/DrizzlePointsLedger'
+import { RoleRedemptionPolicy } from '@/lib/infra/redemption/RoleRedemptionPolicy'
+import { DrizzleRewardRepository } from '@/lib/infra/rewards/DrizzleRewardRepository'
 import { DrizzleDemoDataStore } from '@/lib/infra/demo/DrizzleDemoDataStore'
 import { DrizzleAuditLog } from '@/lib/infra/shared/DrizzleAuditLog'
 import { nextClientIp } from '@/lib/infra/shared/NextClientIp'
@@ -60,6 +68,13 @@ export interface Container {
   readonly getRemainingAllowance: GetRemainingAllowance
   readonly getMonthlyAllowance: GetMonthlyAllowance
   readonly setMonthlyAllowance: SetMonthlyAllowance
+  /** The caller's received, reserved, spent and available points. */
+  readonly getMyPoints: GetMyPoints
+  // Public reads for the welcome page (no caller, nothing about the viewer).
+  readonly getGameRules: GetGameRules
+  readonly getLatestKudo: GetLatestKudo
+  readonly listTopReceivers: ListTopReceivers
+  readonly listRewardCatalog: ListRewardCatalog
   /** Public health check (GET /healthz): is the database reachable. */
   readonly checkHealth: CheckHealth
   /** For the npm db:* scripts only. Entry adapters in app/ must not use it (lint enforces this). */
@@ -98,6 +113,7 @@ export function makeContainer(): Container {
   const userPolicy = new RoleUserPolicy()
   const kudoPolicy = new RoleKudoPolicy()
   const allowancePolicy = new RoleAllowancePolicy()
+  const redemptionPolicy = new RoleRedemptionPolicy()
 
   // Database-backed adapters are built on access, so a container that never
   // reads data never opens the database.
@@ -150,7 +166,7 @@ export function makeContainer(): Container {
     config,
     demoConfig: env,
     get listActiveUsers() {
-      return new ListActiveUsers(usersRepository())
+      return new ListActiveUsers(usersRepository(), userPolicy)
     },
     get logIn() {
       return new LogIn(usersRepository(), identity(), audit, clock)
@@ -185,6 +201,21 @@ export function makeContainer(): Container {
     },
     get setMonthlyAllowance() {
       return new SetMonthlyAllowance(identity(), allowancePolicy, allowanceSetting(), clock, audit)
+    },
+    get getMyPoints() {
+      return new GetMyPoints(identity(), redemptionPolicy, new DrizzlePointsLedger(db()))
+    },
+    get getGameRules() {
+      return new GetGameRules(allowanceSetting(), clock, config)
+    },
+    get getLatestKudo() {
+      return new GetLatestKudo(kudosRepository())
+    },
+    get listTopReceivers() {
+      return new ListTopReceivers(kudosRepository(), clock, config)
+    },
+    get listRewardCatalog() {
+      return new ListRewardCatalog(new DrizzleRewardRepository(db()))
     },
     get checkHealth() {
       return new CheckHealth(new SqliteHealthProbe(db))
