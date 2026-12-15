@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { testUserId } from '@/lib/core/shared/testing/identity'
+import { testRewardId } from '@/lib/core/rewards/testing/InMemoryRewardRepository'
+import { RedemptionId } from '@/lib/core/shared/ids'
 import { EnvAppConfig } from '../shared/EnvAppConfig'
 import { SystemClock } from '../shared/SystemClock'
 import { makeContainer } from './container'
+
+const testRedemptionId = (raw: string) => {
+  const id = RedemptionId(raw)
+  if (!id.ok) throw new Error('bad id')
+  return id.value
+}
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -72,10 +80,20 @@ describe('makeContainer', () => {
       container.listKudos.execute(),
       container.setMonthlyAllowance.execute({ monthlyAllowance: 120 }),
       container.getMyPoints.execute(),
+      container.requestRedemption.execute({ rewardId: testRewardId('r-any') }),
+      container.listMyRedemptions.execute(),
+      container.listPendingRedemptions.execute(),
+      container.approveRedemption.execute({ redemptionId: testRedemptionId('red-any') }),
+      container.rejectRedemption.execute({ redemptionId: testRedemptionId('red-any') }),
+      container.listAllRewards.execute(),
+      container.createReward.execute({ name: 'x', description: '', cost: 1, type: 'merch', stock: null, active: true }),
+      container.updateReward.execute({ rewardId: testRewardId('r-any'), fields: { name: 'x', description: '', cost: 1, type: 'merch', stock: null, active: true } }),
+      container.deactivateReward.execute({ rewardId: testRewardId('r-any') }),
+      container.deleteReward.execute({ rewardId: testRewardId('r-any') }),
     ])
 
     // next/headers has no request here, so the cookie cannot be read: nobody is identified.
-    expect(results.map((r) => r.ok)).toEqual([false, false, false, false, false, false])
+    expect(results.map((r) => r.ok)).toEqual(Array(16).fill(false))
   })
 
   it('identifies nobody when SESSION_SECRET is missing (fails closed)', async () => {

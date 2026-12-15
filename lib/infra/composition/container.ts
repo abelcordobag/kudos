@@ -12,8 +12,17 @@ import { ListKudoRecipients } from '@/lib/core/kudos/use-cases/ListKudoRecipient
 import { ListKudos } from '@/lib/core/kudos/use-cases/ListKudos'
 import { ListTopReceivers } from '@/lib/core/kudos/use-cases/ListTopReceivers'
 import { ToggleReaction } from '@/lib/core/kudos/use-cases/ToggleReaction'
+import { DecideRedemption } from '@/lib/core/redemption/use-cases/DecideRedemption'
 import { GetMyPoints } from '@/lib/core/redemption/use-cases/GetMyPoints'
+import { ListMyRedemptions } from '@/lib/core/redemption/use-cases/ListMyRedemptions'
+import { ListPendingRedemptions } from '@/lib/core/redemption/use-cases/ListPendingRedemptions'
+import { RequestRedemption } from '@/lib/core/redemption/use-cases/RequestRedemption'
+import { CreateReward } from '@/lib/core/rewards/use-cases/CreateReward'
+import { DeactivateReward } from '@/lib/core/rewards/use-cases/DeactivateReward'
+import { DeleteReward } from '@/lib/core/rewards/use-cases/DeleteReward'
+import { ListAllRewards } from '@/lib/core/rewards/use-cases/ListAllRewards'
 import { ListRewardCatalog } from '@/lib/core/rewards/use-cases/ListRewardCatalog'
+import { UpdateReward } from '@/lib/core/rewards/use-cases/UpdateReward'
 import { CheckHealth } from '@/lib/core/shared/CheckHealth'
 import type { AppConfig } from '@/lib/core/shared/config'
 import type { Clock } from '@/lib/core/shared/clock'
@@ -30,8 +39,10 @@ import { DrizzleKudoRepository } from '@/lib/infra/kudos/DrizzleKudoRepository'
 import { DrizzleReactionRepository } from '@/lib/infra/kudos/DrizzleReactionRepository'
 import { RoleKudoPolicy } from '@/lib/infra/kudos/RoleKudoPolicy'
 import { DrizzlePointsLedger } from '@/lib/infra/redemption/DrizzlePointsLedger'
+import { DrizzleRedemptionRepository } from '@/lib/infra/redemption/DrizzleRedemptionRepository'
 import { RoleRedemptionPolicy } from '@/lib/infra/redemption/RoleRedemptionPolicy'
 import { DrizzleRewardRepository } from '@/lib/infra/rewards/DrizzleRewardRepository'
+import { RoleRewardPolicy } from '@/lib/infra/rewards/RoleRewardPolicy'
 import { DrizzleDemoDataStore } from '@/lib/infra/demo/DrizzleDemoDataStore'
 import { DrizzleAuditLog } from '@/lib/infra/shared/DrizzleAuditLog'
 import { nextClientIp } from '@/lib/infra/shared/NextClientIp'
@@ -70,6 +81,18 @@ export interface Container {
   readonly setMonthlyAllowance: SetMonthlyAllowance
   /** The caller's received, reserved, spent and available points. */
   readonly getMyPoints: GetMyPoints
+  // Redemption requests: the caller's own, and the admin's decisions.
+  readonly requestRedemption: RequestRedemption
+  readonly listMyRedemptions: ListMyRedemptions
+  readonly listPendingRedemptions: ListPendingRedemptions
+  readonly approveRedemption: DecideRedemption
+  readonly rejectRedemption: DecideRedemption
+  // Reward catalog management (admin).
+  readonly listAllRewards: ListAllRewards
+  readonly createReward: CreateReward
+  readonly updateReward: UpdateReward
+  readonly deactivateReward: DeactivateReward
+  readonly deleteReward: DeleteReward
   // Public reads for the welcome page (no caller, nothing about the viewer).
   readonly getGameRules: GetGameRules
   readonly getLatestKudo: GetLatestKudo
@@ -114,6 +137,7 @@ export function makeContainer(): Container {
   const kudoPolicy = new RoleKudoPolicy()
   const allowancePolicy = new RoleAllowancePolicy()
   const redemptionPolicy = new RoleRedemptionPolicy()
+  const rewardPolicy = new RoleRewardPolicy()
 
   // Database-backed adapters are built on access, so a container that never
   // reads data never opens the database.
@@ -121,6 +145,8 @@ export function makeContainer(): Container {
   const usersRepository = () => new DrizzleUserRepository(db())
   const kudosRepository = () => new DrizzleKudoRepository(db())
   const allowanceSetting = () => new DrizzleAllowanceSettingRepository(db())
+  const rewardsRepository = () => new DrizzleRewardRepository(db())
+  const redemptionsRepository = () => new DrizzleRedemptionRepository(db())
   // Who is calling, and the session that says so. Swapping the demo login for
   // SSO means replacing this one adapter (IdentityProvider + SessionStore).
   const identity = () => new DemoIdentityProvider(new NextCookieJar(), usersRepository(), clock)
@@ -205,6 +231,36 @@ export function makeContainer(): Container {
     get getMyPoints() {
       return new GetMyPoints(identity(), redemptionPolicy, new DrizzlePointsLedger(db()))
     },
+    get requestRedemption() {
+      return new RequestRedemption(identity(), redemptionPolicy, redemptionsRepository(), clock, audit)
+    },
+    get listMyRedemptions() {
+      return new ListMyRedemptions(identity(), redemptionPolicy, redemptionsRepository())
+    },
+    get listPendingRedemptions() {
+      return new ListPendingRedemptions(identity(), redemptionPolicy, redemptionsRepository())
+    },
+    get approveRedemption() {
+      return new DecideRedemption('approved', identity(), redemptionPolicy, redemptionsRepository(), clock, audit)
+    },
+    get rejectRedemption() {
+      return new DecideRedemption('rejected', identity(), redemptionPolicy, redemptionsRepository(), clock, audit)
+    },
+    get listAllRewards() {
+      return new ListAllRewards(identity(), rewardPolicy, rewardsRepository())
+    },
+    get createReward() {
+      return new CreateReward(identity(), rewardPolicy, rewardsRepository(), clock, audit)
+    },
+    get updateReward() {
+      return new UpdateReward(identity(), rewardPolicy, rewardsRepository(), clock, audit)
+    },
+    get deactivateReward() {
+      return new DeactivateReward(identity(), rewardPolicy, rewardsRepository(), clock, audit)
+    },
+    get deleteReward() {
+      return new DeleteReward(identity(), rewardPolicy, rewardsRepository(), clock, audit)
+    },
     get getGameRules() {
       return new GetGameRules(allowanceSetting(), clock, config)
     },
@@ -215,7 +271,7 @@ export function makeContainer(): Container {
       return new ListTopReceivers(kudosRepository(), clock, config)
     },
     get listRewardCatalog() {
-      return new ListRewardCatalog(new DrizzleRewardRepository(db()))
+      return new ListRewardCatalog(rewardsRepository())
     },
     get checkHealth() {
       return new CheckHealth(new SqliteHealthProbe(db))

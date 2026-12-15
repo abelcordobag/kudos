@@ -141,3 +141,17 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 - **Why:** The design needs the numbers before the redemption work order exists. The formula has to live in one place, so that order extends these names (adding request, approve and reject to the policy, and the transactional writes next to the ledger) instead of duplicating them.
 - **Where:** `lib/core/redemption/`, `lib/infra/redemption/`
 - **Learned:** Received points never expire and count all time; the monthly allowance is a separate number.
+
+## Redemption rules: pure domain functions run inside the adapter's transaction
+
+- **What:** `checkReservation`, `canDecide`, `stockAfterReserve` and `stockAfterRejection` live in `lib/core/redemption/domain/rules.ts`. `DrizzleRedemptionRepository.reserve` and `decide` read the reward and the person's totals, apply the rule and write, all in one IMMEDIATE transaction. They report a refusal reason (`ReserveRefused` / `DecideRefused`), and the use-case maps it to `InsufficientBalance`, `Conflict` or `NotFound`. The in-memory fake runs the same functions.
+- **Why:** If the balance were checked in the use-case and the write done later, two concurrent requests would both pass the check. Keeping the rule pure keeps it in the core, where it is unit-tested and mutation-tested at 100%. The transaction keeps the check and the write on the same data. A request freezes the reward's cost in `redemptions.points`; a stocked reward loses a unit on request and gets it back only on rejection.
+- **Where:** `lib/core/redemption/domain/rules.ts`, `lib/core/redemption/ports/RedemptionRepository.ts`, `lib/infra/redemption/DrizzleRedemptionRepository.ts`, `lib/infra/redemption/pointsTotals.ts`
+- **Learned:** A test that sends `Promise.all` requests over two connections fails if the balance is read outside the transaction; this was checked by moving the read out. Within one process, removing `behavior: 'immediate'` cannot be detected, because SQLite serializes writers and a stale deferred transaction fails with SQLITE_BUSY rather than double-spending.
+
+## Reward fields: unknown keys are ignored, not refused
+
+- **What:** The reward create and update schemas use `z.object`, which strips unknown keys, instead of `strictObject`. `validateRewardFields` copies only name, description, cost, type, stock and active, and the adapter's `pick` writes only those columns.
+- **Why:** The rewards work order says "any other field in the input is ignored". Every other action refuses unknown keys with Validation.
+- **Where:** `app/_server/rewards.ts`, `lib/core/rewards/domain/reward.ts`, `lib/infra/rewards/DrizzleRewardRepository.ts`
+- **Learned:** Created rewards get no label. Only the seed marks rewards "Example – values set by the company".
