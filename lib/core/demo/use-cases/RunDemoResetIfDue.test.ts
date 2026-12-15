@@ -51,7 +51,7 @@ describe('RunDemoResetIfDue', () => {
     const second = await tick()
 
     expect(early).toEqual({ ok: true, value: { kind: 'notDue', nextAt: hoursLater(6) } })
-    expect(due).toEqual({ ok: true, value: { kind: 'reset', counts: { users: 12, kudos: 30, rewards: 8 } } })
+    expect(due).toEqual({ ok: true, value: { kind: 'reset', reason: 'due', counts: { users: 12, kudos: 54, rewards: 8 } } })
     expect(notAgain.ok && notAgain.value.kind).toBe('notDue')
     expect(second.ok && second.value.kind).toBe('reset')
     expect(store.restores).toEqual([hoursLater(6), hoursLater(12)])
@@ -60,6 +60,7 @@ describe('RunDemoResetIfDue', () => {
   it('counts from the stored last reset, so a restart does not move it', async () => {
     const { store, clock, tick } = setup(6)
     store.last = hoursLater(-5)
+    store.storedVersion = store.seedVersion
 
     clock.set(start) // the process restarted 5 h after the last reset
     const afterRestart = await tick()
@@ -68,6 +69,62 @@ describe('RunDemoResetIfDue', () => {
 
     expect(afterRestart.ok && afterRestart.value.kind).toBe('notDue')
     expect(due.ok && due.value.kind).toBe('reset')
+  })
+
+  it('does not reset before the interval when the stored data has the same seed version', async () => {
+    const { store, clock, tick } = setup(6)
+    store.last = hoursLater(-1)
+    store.storedVersion = store.seedVersion
+
+    clock.set(start) // a restart 1 h after the last reset, same code
+    const afterRestart = await tick()
+
+    expect(afterRestart).toEqual({ ok: true, value: { kind: 'notDue', nextAt: hoursLater(5) } })
+    expect(store.restores).toEqual([])
+  })
+
+  it('resets once, at the first tick, when the stored data comes from another seed version', async () => {
+    const { store, audit, clock, tick } = setup(6)
+    store.last = hoursLater(-1) // reset an hour ago by the previous deploy
+    store.storedVersion = store.seedVersion - 1
+
+    clock.set(start)
+    const first = await tick()
+    clock.set(hoursLater(1))
+    const second = await tick()
+
+    expect(first).toEqual({ ok: true, value: { kind: 'reset', reason: 'seedChanged', counts: { users: 12, kudos: 54, rewards: 8 } } })
+    expect(second).toEqual({ ok: true, value: { kind: 'notDue', nextAt: hoursLater(6) } })
+    expect(store.restores).toEqual([start])
+    expect(audit.entries).toEqual([{ actorId: null, action: 'demo.reset', targetId: null, outcome: 'ok', at: start }])
+  })
+
+  it('treats data stored before seed versions existed as another version', async () => {
+    const { store, tick } = setup(6)
+    store.last = hoursLater(-1)
+    store.storedVersion = null
+
+    const result = await tick()
+
+    expect(result.ok && result.value.kind === 'reset' && result.value.reason).toBe('seedChanged')
+  })
+
+  it('records the current seed version with the baseline, so a fresh deploy is not reset again', async () => {
+    const { store, clock, tick } = setup(6)
+    await tick()
+    clock.set(hoursLater(1))
+
+    expect(await tick()).toEqual({ ok: true, value: { kind: 'notDue', nextAt: hoursLater(6) } })
+    expect(store.restores).toEqual([])
+  })
+
+  it('leaves the data alone when the reset is disabled, even with another seed version', async () => {
+    const { store, tick } = setup(null)
+    store.last = hoursLater(-1)
+    store.storedVersion = store.seedVersion - 1
+
+    expect(await tick()).toEqual({ ok: true, value: { kind: 'disabled' } })
+    expect(store.restores).toEqual([])
   })
 
   it('audits each reset as a system action with no actor', async () => {

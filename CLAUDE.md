@@ -117,7 +117,7 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 ### Startup and the public demo
 
 - `instrumentation.ts` `register()` (Node.js runtime only, never during `next build`) calls `startServer()` in `lib/infra/composition/startup.ts`: migrations, seed when empty, warnings by variable name, and the demo-reset tick (once per process, kept on `globalThis`). `next build` never opens the database.
-- `RunDemoResetIfDue` (`lib/core/demo`) restores the seed every `DEMO_RESET_INTERVAL_HOURS`, counted from `demo_state`; unset means never. It has no endpoint or button.
+- `RunDemoResetIfDue` (`lib/core/demo`) restores the seed every `DEMO_RESET_INTERVAL_HOURS`, counted from `demo_state`; unset means never. It also restores at the first tick after boot when `demo_state.seed_version` differs from `DEMO_SEED_VERSION` (`lib/infra/shared/db/demoData.ts`). **Any change to the seed bumps `DEMO_SEED_VERSION`**; the fingerprint test in `seed.test.ts` fails until it does. It has no endpoint or button.
 - `GET /healthz` answers 200 only when the database answers (`CheckHealth`).
 - `DemoBanner` is on `/login` and in the `(app)` layout, always visible.
 

@@ -39,7 +39,7 @@ describe('makeContainer', () => {
     const container = makeContainer()
 
     expect(container.maintenance.migrate().ok).toBe(true)
-    expect(container.maintenance.seedDemoData()).toEqual({ ok: true, value: { users: 12, kudos: 30, rewards: 8 } })
+    expect(container.maintenance.seedDemoData()).toEqual({ ok: true, value: { users: 12, kudos: 54, rewards: 8 } })
     const listed = await container.listActiveUsers.execute()
 
     expect(listed.ok && listed.value).toHaveLength(12)
@@ -115,7 +115,7 @@ describe('makeContainer', () => {
     const restored = await container.maintenance.recreate()
     const listed = await container.listActiveUsers.execute()
 
-    expect(restored).toEqual({ ok: true, value: { users: 12, kudos: 30, rewards: 8 } })
+    expect(restored).toEqual({ ok: true, value: { users: 12, kudos: 54, rewards: 8 } })
     expect(listed.ok && listed.value).toHaveLength(12)
   })
 

@@ -1,5 +1,6 @@
 /**
- * Demo data from the product brief: 12 people, 30 kudos in the current month,
+ * Demo data from the product brief: 12 people, 30 kudos in the current month
+ * (plus 24 last month, so some people can afford the dearer rewards),
  * 8 example rewards. Pure: time, time zone and id generation are inputs, so
  * the output is reproducible in tests.
  */
@@ -9,6 +10,14 @@ import { EXAMPLE_REWARD_LABEL, RewardType } from '../../../core/rewards/domain/r
 import { startOfMonth } from '../../../core/shared/calendar'
 import { Role } from '../../../core/shared/identity'
 import type { appSettings, kudos, rewards, users } from './schema'
+
+/**
+ * Version of the seed below. Bump it with every change to the seeded people,
+ * kudos, rewards or settings: on boot, a public demo whose stored data has
+ * another version restores the seed at once instead of waiting for the next
+ * periodic reset. The seed's fingerprint test fails until it is bumped.
+ */
+export const DEMO_SEED_VERSION = 2
 
 export interface DemoDataInput {
   readonly now: Date
@@ -63,13 +72,31 @@ const MESSAGES: readonly string[] = [
   'The team lunch you organized brought the new hires right into the group.',
 ]
 
-/** Points by kudo index. Every sender sends the same value in each round, so nobody exceeds 90 a month. */
-const POINTS = [10, 20, 30, 15, 25, 5] as const
-const pointsFor = (i: number): number => (i === 6 ? 50 : (POINTS[i % POINTS.length] ?? 10))
-
-const KUDO_COUNT = 30
-/** Receiver offsets per round: distinct and never 0, so every sender→receiver pair occurs at most once. */
-const ROUND_OFFSETS = [1, 5, 9] as const
+/**
+ * The seeded kudos, by person number (1 = Ava … 12 = Mateo): [sender, receiver, points].
+ *
+ * Last month: 24 kudos that build up received XP (XP never expires), so the
+ * shop shows more than its cheapest rewards. This month: 30 kudos, and every
+ * sender keeps at least 45 points to give.
+ *
+ * Received in total: Amara 505 (can redeem the half day off), Sofia 305 and
+ * Mia 305 (the 300 XP hoodie); everyone else stays at 60 or less, so their
+ * dearer cards are disabled. Each sender gives at most 100 a month, never to
+ * themselves, and each sender→receiver pair occurs at most once per month.
+ */
+const LAST_MONTH: readonly (readonly [number, number, number])[] = [
+  [1, 9, 50], [2, 9, 50], [3, 5, 50], [4, 9, 50], [11, 3, 50], [6, 9, 50],
+  [7, 9, 50], [12, 3, 50], [8, 9, 50], [9, 3, 50], [10, 9, 50], [5, 3, 40],
+  [11, 5, 40], [12, 5, 40], [2, 5, 40], [4, 8, 30], [6, 10, 30], [7, 11, 25],
+  [1, 4, 30], [8, 7, 20], [10, 6, 25], [9, 12, 30], [3, 2, 20], [5, 1, 15],
+]
+const THIS_MONTH: readonly (readonly [number, number, number])[] = [
+  [2, 9, 35], [3, 9, 30], [5, 3, 30], [8, 5, 25], [4, 9, 25], [7, 3, 25],
+  [1, 8, 20], [12, 9, 25], [10, 3, 20], [4, 5, 25], [11, 9, 20], [2, 10, 15],
+  [7, 5, 20], [6, 9, 20], [1, 3, 20], [3, 6, 15], [6, 5, 20], [9, 3, 20],
+  [11, 5, 20], [5, 7, 15], [10, 5, 25], [9, 2, 20], [12, 11, 20], [8, 12, 15],
+  [10, 1, 10], [7, 4, 10], [11, 8, 10], [6, 7, 10], [12, 2, 10], [8, 10, 10],
+]
 
 const REWARDS: readonly Omit<typeof rewards.$inferInsert, 'id' | 'createdAt' | 'updatedAt' | 'label'>[] = [
   { name: 'Kudos T-shirt', description: 'Soft cotton tee with the team logo.', cost: 150, type: RewardType.Merch, stock: 25 },
@@ -100,24 +127,31 @@ export const buildDemoData = ({ now, timeZone, newId }: DemoDataInput): DemoData
     createdAt,
   }))
 
-  const kudoRows = Array.from({ length: KUDO_COUNT }, (_, i) => {
-    const senderIndex = i % people.length
-    const round = Math.floor(i / people.length)
-    const receiverIndex = (senderIndex + (ROUND_OFFSETS[round] ?? 1)) % people.length
-    const sender = people[senderIndex]
-    const receiver = people[receiverIndex]
-    if (!sender || !receiver) throw new Error('demo data: person index out of range')
+  // Last month in the company time zone: from its first instant up to this month's.
+  const lastMonthStart = startOfMonth(new Date(monthStart - 1), timeZone).getTime()
+  const lastMonthSpan = monthStart - lastMonthStart
+
+  const kudo = ([from, to, points]: readonly [number, number, number], i: number, at: number) => {
+    const sender = people[from - 1]
+    const receiver = people[to - 1]
+    if (!sender || !receiver) throw new Error('demo data: person number out of range')
     return {
       id: newId(),
       senderId: sender.id,
       receiverId: receiver.id,
-      points: pointsFor(i),
+      points,
       message: MESSAGES[i % MESSAGES.length] ?? 'Thank you!',
       category: KUDO_CATEGORIES[i % KUDO_CATEGORIES.length] ?? 'great_teamwork',
-      // Spread between the start of the month (company time zone) and now.
-      createdAt: new Date(monthStart + Math.floor((span * (i + 0.5)) / KUDO_COUNT)),
+      createdAt: new Date(at),
     }
-  })
+  }
+
+  const kudoRows = [
+    // Spread over last month, one every day or so.
+    ...LAST_MONTH.map((row, i) => kudo(row, i + 3, lastMonthStart + Math.floor((lastMonthSpan * (i + 0.5)) / LAST_MONTH.length))),
+    // Spread between the start of this month (company time zone) and now.
+    ...THIS_MONTH.map((row, i) => kudo(row, i, monthStart + Math.floor((span * (i + 0.5)) / THIS_MONTH.length))),
+  ]
 
   const rewardRows = REWARDS.map((reward) => ({
     ...reward,

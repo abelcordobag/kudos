@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { InfrastructureError } from '@/lib/core/shared/errors'
 import { err, ok, type Result } from '@/lib/core/shared/result'
-import type { DemoDataStore, RestoredCounts } from '@/lib/core/demo/ports/DemoDataStore'
+import type { DemoDataStore, DemoState, RestoredCounts } from '@/lib/core/demo/ports/DemoDataStore'
 import type { KudosDatabase } from '@/lib/infra/shared/db/connection'
-import { buildDemoData } from '@/lib/infra/shared/db/demoData'
+import { buildDemoData, DEMO_SEED_VERSION } from '@/lib/infra/shared/db/demoData'
 import { appSettings, demoState, kudos, reactions, redemptions, rewards, users } from '@/lib/infra/shared/db/schema'
 
 /**
@@ -27,11 +27,13 @@ export class DrizzleDemoDataStore implements DemoDataStore {
     private readonly db: () => KudosDatabase,
     private readonly timeZone: string,
     private readonly newId: () => string = randomUUID,
+    readonly seedVersion: number = DEMO_SEED_VERSION,
   ) {}
 
-  async lastResetAt(): Promise<Result<Date | null, InfrastructureError>> {
+  async state(): Promise<Result<DemoState | null, InfrastructureError>> {
     try {
-      return ok(this.db().select().from(demoState).get()?.lastResetAt ?? null)
+      const row = this.db().select().from(demoState).get()
+      return ok(row ? { lastResetAt: row.lastResetAt, seedVersion: row.seedVersion ?? null } : null)
     } catch (cause) {
       return err(new InfrastructureError('Could not read the demo state', cause))
     }
@@ -39,7 +41,7 @@ export class DrizzleDemoDataStore implements DemoDataStore {
 
   async markBaseline(at: Date): Promise<Result<void, InfrastructureError>> {
     try {
-      this.db().insert(demoState).values({ id: 1, lastResetAt: at }).onConflictDoNothing().run()
+      this.db().insert(demoState).values({ id: 1, lastResetAt: at, seedVersion: this.seedVersion }).onConflictDoNothing().run()
       return ok(undefined)
     } catch (cause) {
       return err(new InfrastructureError('Could not write the demo state', cause))
@@ -57,8 +59,8 @@ export class DrizzleDemoDataStore implements DemoDataStore {
           tx.insert(kudos).values(data.kudos).run()
           tx.insert(appSettings).values(data.settings).run()
           tx.insert(demoState)
-            .values({ id: 1, lastResetAt: at })
-            .onConflictDoUpdate({ target: demoState.id, set: { lastResetAt: at } })
+            .values({ id: 1, lastResetAt: at, seedVersion: this.seedVersion })
+            .onConflictDoUpdate({ target: demoState.id, set: { lastResetAt: at, seedVersion: this.seedVersion } })
             .run()
           return ok({ users: data.users.length, kudos: data.kudos.length, rewards: data.rewards.length })
         },
