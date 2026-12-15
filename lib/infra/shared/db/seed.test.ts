@@ -59,7 +59,7 @@ describe('migrations', () => {
         )
         .map((row) => row.name)
 
-      expect(tables).toEqual(['app_settings', 'audit_log', 'demo_state', 'kudos', 'reactions', 'recaps', 'redemptions', 'rewards', 'users'])
+      expect(tables).toEqual(['app_settings', 'audit_log', 'demo_state', 'kudos', 'reactions', 'recap_attempts', 'recaps', 'redemptions', 'rewards', 'users'])
     } finally {
       connection.close()
       rmSync(dir, { recursive: true, force: true })

@@ -4,10 +4,14 @@ import { err, ok, type Result } from '@/lib/core/shared/result'
 import type { DemoDataStore, RestoredCounts } from '@/lib/core/demo/ports/DemoDataStore'
 import type { KudosDatabase } from '@/lib/infra/shared/db/connection'
 import { buildDemoData } from '@/lib/infra/shared/db/demoData'
-import { appSettings, demoState, kudos, reactions, recaps, redemptions, rewards, users } from '@/lib/infra/shared/db/schema'
+import { appSettings, demoState, kudos, reactions, redemptions, rewards, users } from '@/lib/infra/shared/db/schema'
 
-/** Demo tables in an order that respects foreign keys. audit_log and demo_state are NOT here. */
-const DEMO_TABLES_CHILDREN_FIRST = [reactions, redemptions, kudos, recaps, appSettings, rewards, users] as const
+/**
+ * Demo tables in an order that respects foreign keys. audit_log, demo_state,
+ * recaps and recap_attempts are NOT here: the recap written while an LLM key
+ * was set, and its cooldown, outlive the reset.
+ */
+const DEMO_TABLES_CHILDREN_FIRST = [reactions, redemptions, kudos, appSettings, rewards, users] as const
 
 /**
  * The public demo's data on SQLite.
@@ -15,7 +19,7 @@ const DEMO_TABLES_CHILDREN_FIRST = [reactions, redemptions, kudos, recaps, appSe
  * APPROVED HARD-DELETE EXCEPTION (Railway demo work order): restoreSeed empties
  * the demo tables and inserts the seed again, in one IMMEDIATE transaction, so
  * the app keeps running on the same file (no file deletion, which a running
- * app locks). It never touches audit_log or demo_state. This file is the only
+ * app locks). It never touches audit_log, demo_state, recaps or recap_attempts. This file is the only
  * one exempted from the kudos/no-hard-deletes lint rule.
  */
 export class DrizzleDemoDataStore implements DemoDataStore {

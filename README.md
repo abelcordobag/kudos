@@ -34,7 +34,7 @@ Listed in [.env.example](.env.example). Never commit real values.
 | `DATABASE_PATH` | SQLite file, e.g. `./data/kudos.db`. Required by the `db:*` scripts and by any page that reads data. |
 | `SESSION_SECRET` | Signs the demo session cookie. At least 32 random characters; without it nobody can sign in. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. |
 | `APP_TIMEZONE` | IANA time zone of the company (default `America/New_York`). Months, the allowance and the daily limit are computed in it. |
-| `LLM_PROVIDER`, `LLM_API_KEY` | Provider and key for the monthly recap. |
+| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | Writer of the monthly recap summary: `anthropic` with a key (model `claude-haiku-5-5` unless `LLM_MODEL` says otherwise), or `fake` for a local template writer that calls no model. Empty: no writer; the recap shows cached summaries and live numbers. |
 | `AUDIT_IP_SALT` | Salt for the audit trail's IP hash. At least 32 random characters. Without it, audit rows have no IP hash. |
 | `DEMO_RESET_INTERVAL_HOURS` | Public demo only: hours between automatic resets of the demo data. Empty disables the reset. |
 
@@ -52,7 +52,7 @@ Balances are never stored: received, reserved and spent points are computed from
 
 There is no real authentication in the MVP. `/login` is the welcome page: the rules, the latest kudo, the reward catalog (marked as examples), this month's top receivers and, last, Player select with every active person (the HR admin is tagged). Choosing a card and pressing Start signs you in as that person; everything on the page before that is public data read through use-cases. Every other page sends you to `/login` without a session. The Admin link is shown only to admins, and `/admin` answers "Not authorized" to anyone else. Log out from the header.
 
-Screens: the Wall (`/`), the reward shop (`/rewards`), My profile (`/profile`: points left to give this month, XP to spend with what is on hold and spent, your requests with their status and HR's note, and the kudos you received and gave) and Admin (`/admin`: approve or reject pending requests with an optional note, manage the catalog, set the monthly allowance).
+Screens: the Wall (`/`), the reward shop (`/rewards`), My profile (`/profile`: points left to give this month, XP to spend with what is on hold and spent, your requests with their status and HR's note, and the kudos you received and gave), Admin (`/admin`: approve or reject pending requests with an optional note, manage the catalog, set the monthly allowance) and Monthly recap (`/recap?month=YYYY-MM`).
 
 The session is an httpOnly, `SameSite=Lax` cookie holding only the user id and an expiry 7 days ahead, signed with `SESSION_SECRET`. The role is read from the database on every request, so a deleted user or a changed role takes effect at once. A tampered, expired or unknown cookie counts as signed out. Company SSO can replace it later by swapping one adapter in `makeContainer()`.
 
@@ -82,8 +82,17 @@ The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }`
 | `listAllRewards()` | Every reward that is not deleted, active or not (admin only) |
 | `createReward({ name, description?, cost, type, stock?, active? })` / `updateReward({ rewardId, … })` | Admin only; other fields are ignored. New rewards get the label "Example – values set by the company" |
 | `deactivateReward({ rewardId })` / `deleteReward({ rewardId })` | Admin only; delete is a soft delete and existing requests still load |
+| `regenerateRecap({ month })` | Admin only, with a writer configured; replaces the month's summary. `Cooldown` within 10 minutes of the month's last writer call, `Conflict` without a writer |
 
 Without a valid session every action except `listTopReceivers` and `listRewardCatalog` answers `Unauthorized`.
+
+## Monthly recap
+
+`/recap` shows a month (the current one by default; the arrows move between months): stat tiles, who helped the most different people, the top categories, and two single-series bar charts (kudos per week, points per category), each with a hover tooltip per bar and "Show as table". All numbers are computed in the core from the active kudos on every view, never by the model.
+
+The summary is written by an LLM once and cached per month. Opening a month with kudos and no cached summary writes it (when a writer is configured); later views read the cache. "Regenerate" (admins only, shown only when a writer is configured) replaces it. Spend guard: `claude-haiku-5-5`, at most 800 output tokens, no retries, and at most one writer call per month every 10 minutes, decided in the core with the `Clock` and claimed atomically before the call, so a failed call counts too. Kudo messages are sent as JSON inside a `<recap_data>` block that the instructions declare to be data; `<` and `>` in messages are escaped so a message cannot close it. Quotes are kept only if they match a stored message word for word.
+
+The cached summary and the cooldown survive the demo reset. On the public demo, set `LLM_API_KEY` once, open the recap to write the month's summary, then remove the key: the summary stays, the numbers stay live, and Regenerate disappears. With no key and no cache the page says the summary has not been generated yet.
 
 ## Points and redemptions
 
@@ -123,7 +132,7 @@ One service, one replica, SQLite on a Railway volume. Railway builds with **Rail
    - `AUDIT_IP_SALT` (secret)
    - `APP_TIMEZONE` (for example `America/New_York`)
    - `DEMO_RESET_INTERVAL_HOURS` = `6`
-   - `LLM_PROVIDER`, `LLM_API_KEY` when the recap exists
+   - `LLM_PROVIDER` = `anthropic` and `LLM_API_KEY` only while writing the month's recap; remove the key afterwards (the summary stays cached)
 4. Keep the replica count at 1 (SQLite is a single file on one volume).
 5. Settings → Networking → Generate domain. Railway serves it over HTTPS.
 6. Deploy. On start the server migrates, seeds the empty database, and starts the reset tick. `GET /healthz` answers 200 once the database is reachable.

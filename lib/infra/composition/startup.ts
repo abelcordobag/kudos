@@ -1,5 +1,6 @@
 import type { Result } from '@/lib/core/shared/result'
 import type { DemoResetOutcome } from '@/lib/core/demo/use-cases/RunDemoResetIfDue'
+import { readRecapWriterSettings } from '@/lib/infra/recap/EnvRecapWriterSettings'
 import { makeContainer } from './container'
 
 /** How often the server checks whether the demo reset is due. */
@@ -59,6 +60,10 @@ export const startServer = async (env: Readonly<Record<string, string | undefine
   if ((env.SESSION_SECRET?.length ?? 0) < 32) warn('startup: SESSION_SECRET is missing or shorter than 32 characters; login is disabled')
   if (!env.AUDIT_IP_SALT?.trim()) warn('startup: AUDIT_IP_SALT is not set; audit rows are stored without an IP hash')
   if (!env.DEMO_RESET_INTERVAL_HOURS?.trim()) log('startup: DEMO_RESET_INTERVAL_HOURS is not set; the demo reset is disabled')
+  const writer = readRecapWriterSettings(env)
+  if (writer.kind === 'none' && writer.reason) warn(`startup: ${writer.reason}`)
+  else if (writer.kind === 'none') log('startup: LLM_PROVIDER is not set; the recap shows cached summaries only')
+  else if (writer.kind === 'fake') log('startup: LLM_PROVIDER=fake; recap summaries come from the local template writer, no LLM is called')
 
   startDemoResetTick(() => maintenance.runDemoResetIfDue.execute(), log)
 }

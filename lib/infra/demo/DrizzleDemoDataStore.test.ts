@@ -6,7 +6,7 @@ import { AuditAction } from '@/lib/core/shared/audit'
 import { FixedClock } from '@/lib/core/shared/testing/FixedClock'
 import { testUserId } from '@/lib/core/shared/testing/identity'
 import type { SqliteConnection } from '@/lib/infra/shared/db/connection'
-import { appSettings, auditLog, demoState, kudos, reactions, rewards, users } from '@/lib/infra/shared/db/schema'
+import { appSettings, auditLog, demoState, kudos, reactions, recapAttempts, recaps, rewards, users } from '@/lib/infra/shared/db/schema'
 import { seedDemoData } from '@/lib/infra/shared/db/seed'
 import { inMemoryDatabase } from '@/lib/infra/shared/db/testing/inMemoryDatabase'
 import { DrizzleAuditLog } from '@/lib/infra/shared/DrizzleAuditLog'
@@ -61,6 +61,18 @@ describe('DrizzleDemoDataStore', () => {
     await store.restoreSeed(resetAt)
 
     expect(connection.db.select({ id: users.id }).from(users).all().map((u) => u.id).sort()).toEqual(before)
+  })
+
+  it('keeps the cached recap and its writer cooldown, written by a user the reset re-creates', async () => {
+    const ava = connection.db.select().from(users).where(eq(users.name, 'Ava Thompson')).get()!
+    connection.db.insert(recaps).values({ id: 'rc-1', month: '2026-12', summary: '{"highlights":["Kept"],"quotes":[]}', generatedAt: seededAt, generatedBy: ava.id }).run()
+    connection.db.insert(recapAttempts).values({ month: '2026-12', attemptedAt: seededAt }).run()
+    const before = [connection.db.select().from(recaps).all(), connection.db.select().from(recapAttempts).all()]
+
+    const restored = await store.restoreSeed(resetAt)
+
+    expect(restored.ok).toBe(true)
+    expect([connection.db.select().from(recaps).all(), connection.db.select().from(recapAttempts).all()]).toEqual(before)
   })
 
   it('leaves the audit trail untouched', async () => {
