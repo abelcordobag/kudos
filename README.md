@@ -9,6 +9,7 @@ Requires Node.js 22 or newer (CI runs on 24) and npm.
 ```bash
 npm install
 cp .env.example .env   # then fill in the values; .env is git-ignored
+npm run db:reset       # create the SQLite database with the demo data
 npm run dev            # http://localhost:3000
 ```
 
@@ -19,10 +20,28 @@ npm run dev            # http://localhost:3000
 | `npm run typecheck` | TypeScript, no emit |
 | `npm test` | Vitest unit tests |
 | `npm run build` | Production build |
+| `npm run db:generate` | Generate a migration after changing the schema |
+| `npm run db:migrate` | Apply pending migrations to `DATABASE_PATH` |
+| `npm run db:seed` | Insert the demo data into an empty database |
+| `npm run db:reset` | Delete the database file and recreate it: migrations, then seed |
 
 ## Environment variables
 
-Listed in [.env.example](.env.example): `DATABASE_PATH` (SQLite file), `LLM_PROVIDER` and `LLM_API_KEY` (monthly recap). Never commit real values.
+Listed in [.env.example](.env.example). Never commit real values.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_PATH` | SQLite file, e.g. `./data/kudos.db`. Required by the `db:*` scripts and by any page that reads data. |
+| `APP_TIMEZONE` | IANA time zone of the company (default `America/New_York`). Months, the allowance and the daily limit are computed in it. |
+| `LLM_PROVIDER`, `LLM_API_KEY` | Provider and key for the monthly recap. |
+
+## Database and demo data
+
+The schema is in `lib/infra/shared/db/schema.ts`. Migrations are generated from it with `npm run db:generate` into `lib/infra/shared/db/migrations/` and committed; SQL is never written by hand. CI fails when the schema changes without a migration.
+
+`npm run db:seed` inserts 12 people (one admin), 30 kudos spread over the current month in `APP_TIMEZONE`, 8 example rewards and the default allowance of 100 points. It only inserts: if the database already has data it stops and asks for `npm run db:reset`. Nothing in the application deletes rows; `db:reset` deletes the SQLite file itself and recreates it, and refuses to run when `NODE_ENV=production`.
+
+Balances are never stored: received, reserved and spent points are computed from kudos and redemptions.
 
 ## Architecture
 
