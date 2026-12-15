@@ -136,6 +136,19 @@ describe('listKudos action', () => {
     expect(result.ok === false && result.error.field).toBe('limit')
   })
 
+  it('lists only the caller’s own received or given kudos; a person id in the input is refused', async () => {
+    const repository = new InMemoryKudoRepository()
+    const useCase = new ListKudos(signedInAs(sender), allowAllKudos, repository)
+
+    await handleListKudos(useCase, { mine: 'received' })
+    const someoneElse = await handleListKudos(useCase, { mine: 'given', senderId: 'u-other' })
+    const unknown = await handleListKudos(useCase, { mine: 'all' })
+
+    expect(repository.listCalls).toEqual([{ viewerId: sender.id, receiverId: sender.id, limit: 20 }])
+    expect(someoneElse).toMatchObject({ ok: false, error: { tag: 'Validation', field: 'senderId' } })
+    expect(unknown).toMatchObject({ ok: false, error: { tag: 'Validation', field: 'mine' } })
+  })
+
   it('works with no input', async () => {
     const result = await handleListKudos(new ListKudos(signedInAs(sender), allowAllKudos, new InMemoryKudoRepository()), undefined)
 

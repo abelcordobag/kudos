@@ -34,6 +34,19 @@ describe('ListKudos', () => {
   })
 
   it.each([
+    ['received', { receiverId: viewer.id }],
+    ['given', { senderId: viewer.id }],
+  ] as const)('mine: %s asks only for the caller’s own kudos on that side', async (mine, filter) => {
+    const { useCase, kudos } = setup()
+
+    await useCase.execute({ mine, category: 'made_work_fun' })
+
+    expect(kudos.listCalls).toEqual([{ viewerId: viewer.id, ...filter, category: 'made_work_fun', limit: KUDO_PAGE_SIZE_DEFAULT }])
+  })
+
+  it.each([
+    ['mine', { mine: 'everyone' }],
+    ['mine', { mine: '' }],
     ['category', { category: 'nope' }],
     ['limit', { limit: 0 }],
     ['limit', { limit: 51 }],
@@ -44,6 +57,7 @@ describe('ListKudos', () => {
     const result = await useCase.execute(input)
 
     expect(result.ok === false && result.error._tag === 'Validation' && result.error.field).toBe(field)
+    if (field === 'mine') expect(result.ok === false && result.error.message).toBe('Choose received or given')
     expect(kudos.listCalls).toHaveLength(0)
   })
 

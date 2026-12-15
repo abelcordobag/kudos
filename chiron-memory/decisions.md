@@ -171,5 +171,12 @@ A choice made and the reasoning behind it — the path taken over the alternativ
 
 ## A member's own requests live on /profile
 
-- **What:** `/profile` shows the XP card (to spend, on hold, spent) and "My requests": status chip and HR's note, rendered as text. Abel chose this on 2026-12-15 so that a requester sees Approved or Rejected. The profile work order adds the allowance and the kudos history around it.
+- **What:** `/profile` shows "My requests": status chip and HR's note, rendered as text. Abel chose this on 2026-12-15 so that a requester sees Approved or Rejected. The profile work order put the two balances (`Balances.tsx`) and the kudos history (`KudoList.tsx`) around it.
 - **Where:** `app/(app)/profile/page.tsx`, `app/_components/profile/`
+
+## "My kudos" is a side, never a person id
+
+- **What:** `ListKudos` takes `mine: 'received' | 'given'` and turns it into `receiverId`/`senderId` = the caller's id from the `IdentityProvider`. The action's `strictObject` refuses `receiverId`, `senderId` or any other person id.
+- **Why:** The profile shows only the caller's own data; accepting a person id would let anyone read someone else's history and would need a new policy rule.
+- **Where:** `lib/core/kudos/use-cases/ListKudos.ts`, `app/_server/kudos.ts`, `lib/infra/kudos/DrizzleKudoRepository.ts`
+- **Learned:** To scope a read to "me", add a side or a flag to the input and fill the id in the use-case; the repository query may take the id, the action may not.

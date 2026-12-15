@@ -52,7 +52,7 @@ Balances are never stored: received, reserved and spent points are computed from
 
 There is no real authentication in the MVP. `/login` is the welcome page: the rules, the latest kudo, the reward catalog (marked as examples), this month's top receivers and, last, Player select with every active person (the HR admin is tagged). Choosing a card and pressing Start signs you in as that person; everything on the page before that is public data read through use-cases. Every other page sends you to `/login` without a session. The Admin link is shown only to admins, and `/admin` answers "Not authorized" to anyone else. Log out from the header.
 
-Screens: the Wall (`/`), the reward shop (`/rewards`), My profile (`/profile`, for now your XP and your requests with their status and HR's note) and Admin (`/admin`: approve or reject pending requests with an optional note, manage the catalog, set the monthly allowance).
+Screens: the Wall (`/`), the reward shop (`/rewards`), My profile (`/profile`: points left to give this month, XP to spend with what is on hold and spent, your requests with their status and HR's note, and the kudos you received and gave) and Admin (`/admin`: approve or reject pending requests with an optional note, manage the catalog, set the monthly allowance).
 
 The session is an httpOnly, `SameSite=Lax` cookie holding only the user id and an expiry 7 days ahead, signed with `SESSION_SECRET`. The role is read from the database on every request, so a deleted user or a changed role takes effect at once. A tampered, expired or unknown cookie counts as signed out. Company SSO can replace it later by swapping one adapter in `makeContainer()`.
 
@@ -67,7 +67,7 @@ The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }`
 | Action | What it does |
 | --- | --- |
 | `giveKudo({ receiverId, points, message, category })` | Gives a kudo from the signed-in person |
-| `listKudos({ category?, limit?, cursor? })` | Kudos newest first, 20 per page by default (max 50) |
+| `listKudos({ mine?, category?, limit?, cursor? })` | Kudos newest first, 20 per page by default (max 50). `mine: 'received' \| 'given'` keeps only the caller's own kudos on that side |
 | `toggleReaction({ kudoId, reaction })` | Adds or removes `clap`, `heart` (love) or `rocket` |
 | `listTopReceivers({ limit })` | Most points received this month (1–10 people); public |
 | `getRemainingAllowance()` | Allowance, given and remaining this month, and when it resets |
