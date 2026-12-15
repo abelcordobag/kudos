@@ -60,7 +60,7 @@ The session is an httpOnly, `SameSite=Lax` cookie holding only the user id and a
 
 ## Server actions
 
-The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }` or `{ ok: false, error: { tag, message, field? } }`, where `tag` is the domain error (`Validation`, `Unauthorized`, `NotFound`, `SelfKudo`, `DailyLimitReached`, `AllowanceExceeded`, `Infrastructure`).
+The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }` or `{ ok: false, error: { tag, message, field? } }`, where `tag` is the domain error (`Validation`, `Unauthorized`, `NotFound`, `Conflict`, `SelfKudo`, `DailyLimitReached`, `AllowanceExceeded`, `InsufficientBalance`, `Infrastructure`).
 
 | Action | What it does |
 | --- | --- |
@@ -71,8 +71,23 @@ The UI calls server actions in `app/actions/`. Each returns `{ ok: true, data }`
 | `getRemainingAllowance()` | Allowance, given and remaining this month, and when it resets |
 | `getMonthlyAllowance()` / `setMonthlyAllowance({ monthlyAllowance })` | Read the setting; change it (admin only, 0–1000) |
 | `logIn(form)` / `logOut()` | Demo login with the chosen `userId`; log out (form POST only) |
+| `getMyPoints()` | Your received, reserved, spent and available points |
+| `listRewardCatalog()` | Active rewards, cheapest first; public |
+| `requestRedemption({ rewardId })` | Reserves the reward's cost (and one unit of a stocked reward); `InsufficientBalance`, `Conflict` (inactive or out of stock) or `NotFound` otherwise |
+| `listMyRedemptions()` | Your requests, newest first |
+| `listPendingRedemptions()` | Everyone's pending requests, oldest first (admin only) |
+| `approveRedemption({ redemptionId, note? })` / `rejectRedemption({ redemptionId, note? })` | Decide a pending request (admin only); a decided request is a `Conflict` |
+| `listAllRewards()` | Every reward that is not deleted, active or not (admin only) |
+| `createReward({ name, description?, cost, type, stock?, active? })` / `updateReward({ rewardId, … })` | Admin only; other fields are ignored |
+| `deactivateReward({ rewardId })` / `deleteReward({ rewardId })` | Admin only; delete is a soft delete and existing requests still load |
 
-Without a valid session every action except `listTopReceivers` answers `Unauthorized`.
+Without a valid session every action except `listTopReceivers` and `listRewardCatalog` answers `Unauthorized`.
+
+## Points and redemptions
+
+Received points never expire. Available = received − reserved − spent, recomputed from kudos and redemption records (there is no balance column; the formula lives in `lib/core/redemption/domain/points.ts`). A request reserves the reward's cost at that moment; approving moves it to spent, rejecting releases it and gives a stocked reward its unit back. Each of these runs in one SQLite `IMMEDIATE` transaction, so two requests can never spend the same points and available never goes negative.
+
+`npm run test:mutation` runs StrykerJS on the redemption and rewards rules, their policies and their adapters (minutes, not part of CI). The HTML report goes to `reports/mutation/` (git-ignored).
 
 ## Architecture
 

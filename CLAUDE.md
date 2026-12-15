@@ -28,7 +28,7 @@ Internal web app where teammates recognize each other with kudos and points, and
 - Next.js (App Router) + TypeScript (strict) + Tailwind CSS 4. UI in English, dark by default with a light theme (see "Design").
 - SQLite through Drizzle ORM (`better-sqlite3` driver). Moving to Postgres must only require new adapters and a connection change, so nothing outside `lib/infra` may know which database is used.
 - Vitest for unit tests. ESLint (flat config) for lint and for the architecture boundary.
-- npm. Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- npm. Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:mutation` (StrykerJS on the points and permission rules; not in CI).
 
 ## Architecture (non-negotiable)
 
@@ -86,6 +86,7 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 - Use-case shape and its test with fakes: `lib/core/shared/use-case.test.ts`
 - Use-case (real): `lib/core/user/use-cases/ListActiveUsers.ts` and its test with a fake `UserRepository`
 - Use-case with a rule that must be atomic: `lib/core/kudos/use-cases/GiveKudo.ts`. The use-case computes the limits (windows from `Clock` + `APP_TIMEZONE`, allowance, daily cap), and `DrizzleKudoRepository.insertWithinLimits` checks and inserts in one synchronous `IMMEDIATE` transaction and reports which limit was crossed; the use-case maps that to the domain error. Rules enforced inside an adapter are also tested end to end against the Drizzle adapter (`lib/infra/kudos/giveKudo.integration.test.ts`).
+- Redemption rules: pure functions in `lib/core/redemption/domain/rules.ts` (`checkReservation`, `canDecide`, stock movements), run by `DrizzleRedemptionRepository` inside its `IMMEDIATE` transactions and by the in-memory fake in tests. The balance is always summed with `sumPointsTotals` (`lib/infra/redemption/pointsTotals.ts`) and checked with `availablePoints`; never a second formula. Concurrency is tested with two connections on one file (`lib/infra/redemption/redemption.integration.test.ts`).
 - Policy adapter: `lib/infra/kudos/RoleKudoPolicy.ts` (a table of action → listed roles; anything else is denied) and its branch-by-branch test
 - Server action: `app/actions/kudos.ts` (`'use server'`, one line per action) calling a handler in `app/_server/kudos.ts` (zod `strictObject` → brand ids → `execute` → `ActionResult` mapped by `_tag`). Handlers take the use-case as a parameter, so tests call them with real use-cases and fake ports.
 - Client screen: `app/_components/wall/Wall.tsx`. The server page passes DTOs from the handlers. The client calls server actions and changes state only from their answers: after a write it re-fetches, or it applies the state the server returned (no optimistic updates). Errors are worded by `_tag` in `app/_components/wall/messages.ts`. Early form checks (`kudoForm.ts`) use the domain constants and never limits that depend on stored data. Pure helpers (messages, feed, form) are unit-tested; markup can be tested with `renderToStaticMarkup`.
@@ -143,7 +144,7 @@ Driven adapters     lib/infra/<context>/<Provider><PortName>.ts       implement 
 - **Every rule is validated on the server**, inside the use-case. UI validation is for usability only.
 - **Point movements run in a transaction.** Give kudo, reserve, approve and reject each run inside one transaction, so a balance never goes negative and points cannot be double-spent.
 - **Deletes are soft deletes.** Reads filter deleted rows out explicitly.
-- **Point rules and policies require unit tests**, branch by branch: the allowance and its expiry, self-kudos, the daily limit, reserve/approve/reject, and every policy.
+- **Point rules and policies require unit tests**, branch by branch: the allowance and its expiry, self-kudos, the daily limit, reserve/approve/reject, and every policy. A change to the redemption or rewards rules runs `npm run test:mutation` and reports the score in its PR; `lib/core/redemption` and `lib/core/rewards` stay at 100%.
 - Inputs are validated with a schema at the entry adapter. Use-cases accept an explicit whitelist of fields; request input is never spread into a write.
 - Deny by default. A capability is granted by listing who has it.
 - No secrets in the repository. `.env.example` lists variable names only and `.env` is git-ignored. Environment variables, including the LLM key, are read only inside an adapter.

@@ -85,3 +85,22 @@ A non-obvious pitfall or trap, learned the hard way.
 - **Why:** On Windows the shell dies but its child node process does not.
 - **Where:** local `/verify-web` runs
 - **Learned:** After stopping, check the port and stop the `next start` process listening on it before starting again.
+
+## A new AuditAction needs a generated migration
+
+- **What:** The `audit_log_action_ck` CHECK is built from `Object.values(AuditAction)`, so adding an action changes the schema. Run `npm run db:generate`. On SQLite, drizzle rebuilds `audit_log` by copying its rows; the change is backward compatible with code already running.
+- **Why:** Without the migration, the new action's audit insert fails the CHECK. The failure is only logged (audit never blocks), so the entry is lost silently.
+- **Where:** `lib/infra/shared/db/schema.ts` (`auditLog`), `lib/infra/shared/db/migrations/0003_*`
+- **Learned:** CI's schema-versus-migrations check catches a missing migration.
+
+## Stryker survivors that are not gaps
+
+- **What:** In the redemption adapter, `npm run test:mutation` leaves three kinds of mutant alive:
+  - the guards that throw `CorruptRow`;
+  - the Infrastructure messages;
+  - `behavior: 'immediate'`, which cannot be detected within one process.
+
+  The core and both policies are at 100%.
+- **Why:** Writing a corrupt row to kill these would require bypassing the schema's CHECK constraints.
+- **Where:** `stryker.config.mjs`, `reports/mutation/` (git-ignored)
+- **Learned:** Before calling a survivor equivalent, check that the test data can tell it apart. Equal seed and request timestamps, or rows inserted in the expected order, hid two real gaps.
